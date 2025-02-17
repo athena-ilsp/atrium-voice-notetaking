@@ -37,3 +37,18 @@ The long-term goal is to make ArcheoNotes open-source, allowing researchers to d
 🔹 Ability to **modify questions dynamically** during dictation.  
 🔹 **Exporting to structured reports** for post-processing.  
 🔹 Compliance with **GDPR and regional data retention policies** (e.g., Swedish universities: 10-year audio storage).  
+
+## Project structure
+
+```bash
+/archeonotes-project
+│── .env
+│── docker-compose.yml
+│── /backend
+│   │── main.py
+│   │── requirements.txt
+│   │── Dockerfile
+│   │── (other FastAPI-related files)
+│── /frontend
+│   │── (React files)
+```
