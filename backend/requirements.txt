@@ -1,0 +1,11 @@
+fastapi
+uvicorn
+sqlalchemy
+databases
+asyncpg
+bcrypt
+jwt
+python-multipart
+requests
+python-dotenv>=1.0.1
+passlib[bcrypt]

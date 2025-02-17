@@ -1,0 +1,39 @@
+services:
+  backend:
+    build: ./backend
+    container_name: archeonotes_backend
+    ports:
+      - "${SERVER_PORT:-9500}:${SERVER_PORT:-9500}"
+    volumes:
+      - ./backend:/app
+    environment:
+      - SERVER_HOST=${SERVER_HOST:-0.0.0.0}
+      - SERVER_PORT=${SERVER_PORT:-9500}
+      - DATABASE_NAME=${DATABASE_NAME:-archeonotes.db}
+    depends_on:
+      - db
+
+  db:
+    image: postgres:latest
+    restart: always
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-archeonotes}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-secret}
+      POSTGRES_DB: ${POSTGRES_DB:-archeonotes}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  # frontend:
+  #   build: ./frontend
+  #   container_name: archeonotes_frontend
+  #   ports:
+  #     - "${FRONTEND_PORT:-3050}:3050"
+  #   volumes:
+  #     - ./frontend:/app
+  #   depends_on:
+  #     - backend
+
+volumes:
+  postgres_data:
