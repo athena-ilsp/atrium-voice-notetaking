@@ -1,0 +1,39 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual environment
+venv/
+.env
+.env.local
+
+# FastAPI logs
+*.log
+logs/
+
+# Database files
+*.sqlite3
+*.db
+*.sqlite
+
+# Docker artifacts
+docker-compose.override.yml
+docker-compose.debug.yml
+docker-compose.prod.yml
+.dockerignore
+backend/__pycache__/
+backend/*.pyc
+backend/*.pyo
+backend/*.pyd
+backend/.mypy_cache/
+backend/.pytest_cache/
+backend/.ruff_cache/
+
+# VS Code settings
+.vscode/
+
+# OS-specific files
+.DS_Store
+Thumbs.db
+
