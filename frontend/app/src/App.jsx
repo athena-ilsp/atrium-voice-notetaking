@@ -1,0 +1,73 @@
+import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
+import Header from './components/Header';
+import FormPage from './pages/FormPage';
+import AboutPage from './pages/AboutPage';
+import VoiceControlledForm from './pages/VoiceControlledForm';
+import FormSubmissionsTable from './components/FormSubmissionsTable';
+import { FormProvider } from './context/FormContext';
+import './App.css';
+
+function HomePage() {
+  return (
+    <div className="container mx-auto px-4 py-8">
+      <h1 className="text-3xl font-bold mb-6">Welcome to Our App</h1>
+      
+      <div className="mb-10">
+        <FormSubmissionsTable />
+      </div>
+      
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-10">
+        <div className="bg-white p-6 rounded-lg shadow-md">
+          <h2 className="text-xl font-semibold mb-4">About Our App</h2>
+          <p className="text-gray-600">
+            This application demonstrates React Router for navigation, Tailwind CSS for styling,
+            and includes form handling with voice control capabilities.
+          </p>
+          <div className="mt-4 flex justify-center">
+            <a href="https://react.dev" target="_blank" className="flex items-center justify-center p-4 bg-gray-100 rounded-lg hover:bg-gray-200 w-24 h-24">
+              <img src="/src/assets/react.svg" className="h-16" alt="React logo" />
+            </a>
+          </div>
+        </div>
+        
+        <div className="bg-white p-6 rounded-lg shadow-md">
+          <h2 className="text-xl font-semibold mb-4">Features</h2>
+          <ul className="list-disc pl-5 space-y-2 text-gray-600">
+            <li>Multi-page navigation with React Router</li>
+            <li>Responsive design with Tailwind CSS</li>
+            <li>Voice-controlled form input</li>
+            <li>Data tables with sorting, filtering, and pagination</li>
+            <li>Form submission tracking</li>
+          </ul>
+          <div className="mt-4 flex justify-center">
+            <a href="https://vite.dev" target="_blank" className="flex items-center justify-center p-4 bg-gray-100 rounded-lg hover:bg-gray-200 w-24 h-24">
+              <img src="/vite.svg" className="h-16" alt="Vite logo" />
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function App() {
+  return (
+    <FormProvider>
+      <Router>
+        <div className="min-h-screen bg-gray-50">
+          <Header />
+          <main className="pt-20 pb-8">
+            <Routes>
+              <Route path="/" element={<HomePage />} />
+              <Route path="/form" element={<FormPage />} />
+              <Route path="/voice-form" element={<VoiceControlledForm />} />
+              <Route path="/about" element={<AboutPage />} />
+            </Routes>
+          </main>
+        </div>
+      </Router>
+    </FormProvider>
+  );
+}
+
+export default App;
