@@ -1,4 +1,5 @@
 import { createContext, useState, useContext, useEffect } from 'react';
+// import axios from 'axios'; // Uncomment this for the actual implementation
 
 const AuthContext = createContext();
 
@@ -11,7 +12,12 @@ export function AuthProvider({ children }) {
     const token = localStorage.getItem('token');
     if (token) {
       // In a real app, you would validate the token here
-      setUser({ username: 'user' }); // Mock user data
+      // For now, mock the user data that would come from the backend
+      setUser({ 
+        username: 'user',
+        fullName: 'John Doe',
+        email: 'john.doe@example.com'
+      });
     }
     setLoading(false);
   }, []);
@@ -21,9 +27,50 @@ export function AuthProvider({ children }) {
     if (username === 'user' && password === 'pass') {
       const mockToken = 'mock-jwt-token';
       localStorage.setItem('token', mockToken);
-      setUser({ username });
+      setUser({ 
+        username,
+        fullName: 'John Doe',
+        email: 'john.doe@example.com'
+      });
       return true;
     }
+    
+    /* 
+    // ACTUAL API IMPLEMENTATION:
+    try {
+      // Create form data according to the backend's expected format
+      const formData = new FormData();
+      formData.append('username', username);
+      formData.append('password', password);
+      
+      // Call the backend token endpoint
+      const response = await axios.post('/token', formData, {
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded'
+        }
+      });
+      
+      // Extract token and user info from response
+      const { access_token, token_type, user_info } = response.data;
+      
+      // Store the token
+      const token = `${token_type} ${access_token}`;
+      localStorage.setItem('token', token);
+      
+      // Set user state with info from the backend
+      setUser({
+        username: user_info.username,
+        fullName: user_info.full_name,
+        email: user_info.email
+      });
+      
+      return true;
+    } catch (error) {
+      console.error('Login failed:', error);
+      return false;
+    }
+    */
+    
     return false;
   };
 

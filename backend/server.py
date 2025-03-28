@@ -42,6 +42,8 @@ class User(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     username = Column(String, unique=True, index=True)
+    full_name = Column(String)
+    email = Column(String, unique=True, index=True)
     hashed_password = Column(String)
 
 
@@ -120,6 +122,8 @@ def get_current_user(
 class UserCreate(BaseModel):
     username: str
     password: str
+    full_name: str
+    email: str
 
 
 @app.post("/register")
@@ -128,8 +132,17 @@ async def register(user: UserCreate, db: SessionLocal = Depends(get_db)):
     if existing_user:
         raise HTTPException(status_code=400, detail="Username already taken")
 
+    email_exists = db.query(User).filter(User.email == user.email).first()
+    if email_exists:
+        raise HTTPException(status_code=400, detail="Email already registered")
+
     hashed_password = get_password_hash(user.password)
-    new_user = User(username=user.username, hashed_password=hashed_password)
+    new_user = User(
+        username=user.username,
+        full_name=user.full_name,
+        email=user.email,
+        hashed_password=hashed_password
+    )
     db.add(new_user)
     db.commit()
     return {"msg": "User registered successfully"}
@@ -146,7 +159,17 @@ async def login(
     access_token = create_access_token(
         {"sub": user.username}, timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
     )
-    return {"access_token": access_token, "token_type": "bearer"}
+    
+    # Return user info along with the token
+    return {
+        "access_token": access_token,
+        "token_type": "bearer",
+        "user_info": {
+            "username": user.username,
+            "full_name": user.full_name,
+            "email": user.email
+        }
+    }
 
 
 ### 📜 Context Sheet Endpoints ###
