@@ -25,15 +25,15 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
 
-  # frontend:
-  #   build: ./frontend
-  #   container_name: archeonotes_frontend
-  #   ports:
-  #     - "${FRONTEND_PORT:-3050}:3050"
-  #   volumes:
-  #     - ./frontend:/app
-  #   depends_on:
-  #     - backend
+  frontend:
+    build: ./frontend
+    container_name: archeonotes_frontend
+    ports:
+      - "${FRONTEND_PORT:-3050}:3050"
+    environment:
+      - PORT=${FRONTEND_PORT:-3050}
+    depends_on:
+      - backend
 
 volumes:
   postgres_data:

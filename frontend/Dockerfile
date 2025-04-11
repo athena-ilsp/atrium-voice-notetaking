@@ -1,15 +1,21 @@
-# Use node image as base
-FROM node:16
+FROM node:18
+
+ARG PORT=3050
+ENV PORT=${PORT}
 
 # Set working directory
 WORKDIR /app
 
 # Copy package.json and install dependencies
-#COPY package.json ./
-#RUN npm install
+COPY app/package.json ./
+COPY app/package-lock.json ./
+RUN npm install
 
-# Copy all files
-COPY . .
+# Copy the rest of the frontend app
+COPY app .
 
-# Start app
-#CMD ["npm", "start"]
+# Expose the default Vite dev server port
+EXPOSE ${PORT}
+
+# Run the Vite dev server
+CMD ["sh", "-c", "npm run dev -- --port $PORT --host"]
