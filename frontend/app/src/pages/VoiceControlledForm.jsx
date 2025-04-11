@@ -1,6 +1,10 @@
-import React, { useState, useRef, useEffect } from "react";
+import React, { useState, useRef, useEffect, useCallback, useMemo } from "react";
 import SpeechRecognition, { useSpeechRecognition } from "react-speech-recognition";
 import { useFormContext } from "../context/FormContext";
+import { useNavigate } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
+import { useUnsavedChangesWarning } from "../hooks/useUnsavedChangesWarning";
+import { useRegisterUnsavedChanges } from "../components/NavLinkWithWarning";
 
 export default function VoiceControlledForm() {
   const [formData, setFormData] = useState({ field1: "", field2: "", field3: "", field4: "" });
@@ -8,8 +12,23 @@ export default function VoiceControlledForm() {
   const [browserSupported, setBrowserSupported] = useState(true);
   const [cursorPositions, setCursorPositions] = useState({ field1: 0, field2: 0, field3: 0, field4: 0 });
   const [submitted, setSubmitted] = useState(false);
+  const [formModified, setFormModified] = useState(false);
   
   const { addFormSubmission } = useFormContext();
+  const navigate = useNavigate();
+  const { isAuthenticated } = useAuth();
+  
+  // Define hasUnsavedChanges condition
+  const hasUnsavedChanges = formModified && !submitted;
+  
+  // Register with the UnsavedChangesProvider (for NavLinkWithWarning)
+  useRegisterUnsavedChanges('voice-form', hasUnsavedChanges);
+  
+  // Use our simple unsaved changes warning for other types of navigation
+  const { navigateWithWarning } = useUnsavedChangesWarning(
+    hasUnsavedChanges,
+    "You have unsaved changes. Are you sure you want to leave this page?"
+  );
   
   const fieldRefs = {
     field1: useRef(null),
@@ -18,6 +37,16 @@ export default function VoiceControlledForm() {
     field4: useRef(null),
   };
 
+  // Create an object for speech recognition with separate callback references
+  const resetTranscriptRef = useRef();
+
+  // Make a temporary version for use before the hook is called
+  const tempResetTranscript = useCallback(() => {
+    if (resetTranscriptRef.current) {
+      resetTranscriptRef.current();
+    }
+  }, []);
+
   useEffect(() => {
     // Check browser support on component mount
     if (!SpeechRecognition.browserSupportsSpeechRecognition()) {
@@ -25,40 +54,14 @@ export default function VoiceControlledForm() {
     }
   }, []);
 
-  const commands = [
-    {
-      command: "next field",  // επόμενο
-      callback: () => {
-        resetTranscript(); // prevent updating the field with the command word
-        moveFocus(1)
-      },
-    },
-    {
-      command: "previous field", // προηγούμενο
-      callback: () => {
-        resetTranscript();
-        moveFocus(-1)
-      },
-    },
-    {
-      command: "clearfield", // καθάρισμα
-      callback: () => clearField(),
-    },
-    {
-      command: "submit form", // υποβολή
-      callback: () => {
-        handleSubmit();
-      },
-    },
-    {
-      command: "*", // Capture any spoken text
-      callback: (spokenText) => updateField(spokenText),
-    },
-  ];
+  // Track form changes to detect unsaved work
+  useEffect(() => {
+    // Check if any field has content (meaning the form was modified)
+    const isModified = Object.values(formData).some(value => value.trim() !== "");
+    setFormModified(isModified);
+  }, [formData]);
 
-  const { transcript, listening, resetTranscript } = useSpeechRecognition({ commands });
-
-  const moveFocus = (direction) => {
+  const moveFocus = useCallback((direction) => {
     const fieldNames = Object.keys(fieldRefs);
     const currentIndex = fieldNames.indexOf(focusedField);
     const newIndex = currentIndex + direction;
@@ -66,42 +69,46 @@ export default function VoiceControlledForm() {
       setFocusedField(fieldNames[newIndex]);
       fieldRefs[fieldNames[newIndex]].current.focus();
     }
-  };
+  }, [focusedField]);
 
-  const clearField = () => {
+  const clearField = useCallback(() => {
     setFormData((prev) => ({ ...prev, [focusedField]: "" }));
     setCursorPositions((prev) => ({ ...prev, [focusedField]: 0 }));
-  };
+  }, [focusedField]);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = useCallback((e) => {
     if (e) e.preventDefault();
     console.log("Form submitted:", formData);
     
     // Add form submission to context
     addFormSubmission(formData);
     
-    // Show success message
+    // Show success message and mark as submitted (no more unsaved changes)
     setSubmitted(true);
+    setFormModified(false);
     
     // Reset form after 3 seconds
     setTimeout(() => {
       setFormData({ field1: "", field2: "", field3: "", field4: "" });
       setCursorPositions({ field1: 0, field2: 0, field3: 0, field4: 0 });
       setSubmitted(false);
+      
+      // Optionally, navigate away after successful submission
+      // navigate('/'); // Safe to use regular navigate since we've already set submitted=true and formModified=false
     }, 3000);
-  };
+  }, [formData, addFormSubmission]);
 
-  const handleInputChange = (e, field) => {
+  const handleInputChange = useCallback((e, field) => {
     const { value } = e.target;
     setFormData((prev) => ({ ...prev, [field]: value }));
-  };
+  }, []);
 
-  const handleCursorPosition = (e, field) => {
+  const handleCursorPosition = useCallback((e, field) => {
     const cursorPos = e.target.selectionStart;
     setCursorPositions((prev) => ({ ...prev, [field]: cursorPos }));
-  };
+  }, []);
 
-  const updateField = (text) => {
+  const updateField = useCallback((text) => {
     console.log("Spoken text:", text);
     if (text.length === 0 || ["next field", "previous field", "clearfield", "submit form"].includes(text.toLowerCase())) return; // Ignore command words
     
@@ -138,7 +145,46 @@ export default function VoiceControlledForm() {
       
       return { ...prev, [focusedField]: newValue };
     });
-  };
+  }, [focusedField, cursorPositions]);
+
+  // Memoize the commands array to prevent unnecessary re-renders
+  const commands = useMemo(() => [
+    {
+      command: "next field",  // επόμενο
+      callback: () => {
+        tempResetTranscript(); // prevent updating the field with the command word
+        moveFocus(1)
+      },
+    },
+    {
+      command: "previous field", // προηγούμενο
+      callback: () => {
+        tempResetTranscript();
+        moveFocus(-1)
+      },
+    },
+    {
+      command: "clearfield", // καθάρισμα
+      callback: () => clearField(),
+    },
+    {
+      command: "submit form", // υποβολή
+      callback: () => {
+        handleSubmit();
+      },
+    },
+    {
+      command: "*", // Capture any spoken text
+      callback: (spokenText) => updateField(spokenText),
+    },
+  ], [moveFocus, clearField, handleSubmit, updateField, tempResetTranscript]);
+
+  const { transcript, listening, resetTranscript } = useSpeechRecognition({ commands });
+
+  // Store the resetTranscript function in the ref
+  useEffect(() => {
+    resetTranscriptRef.current = resetTranscript;
+  }, [resetTranscript]);
 
   if (!browserSupported) {
     return (
@@ -186,6 +232,13 @@ export default function VoiceControlledForm() {
         </div>
       )}
       
+      {formModified && !submitted && (
+        <div className="mb-6 bg-yellow-100 border border-yellow-400 text-yellow-700 px-4 py-3 rounded relative" role="alert">
+          <strong className="font-bold">Unsaved changes!</strong>
+          <span className="block sm:inline"> You have unsaved changes. Please submit the form or you'll lose your data if you navigate away.</span>
+        </div>
+      )}
+      
       <form onSubmit={handleSubmit} className="bg-white shadow-md rounded-lg p-6 mb-6">
         {Object.keys(formData).map((field, index) => (
           <div key={index} className="mb-4">
@@ -220,6 +273,14 @@ export default function VoiceControlledForm() {
         >
           Submit
         </button>
+        
+        <button 
+          type="button"
+          onClick={() => navigateWithWarning('/')}
+          className="bg-gray-500 text-white px-4 py-2 rounded-md hover:bg-gray-600 focus:outline-none focus:ring-2 focus:ring-gray-500"
+        >
+          Go Home (with warning)
+        </button>
       </form>
       
       <div className="flex flex-wrap gap-2 mb-4">
@@ -240,7 +301,7 @@ export default function VoiceControlledForm() {
           Stop
         </button>
         <button 
-          onClick={resetTranscript}
+          onClick={tempResetTranscript}
           className="bg-gray-500 text-white px-4 py-2 rounded-md hover:bg-gray-600 focus:outline-none focus:ring-2 focus:ring-gray-500"
         >
           Reset

@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { Link, NavLink, useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import NavLinkWithWarning from './NavLinkWithWarning';
 
 function Header() {
   const [isFormsOpen, setIsFormsOpen] = useState(false);
@@ -22,7 +23,7 @@ function Header() {
         <Link to="/" className="text-2xl font-bold hover:text-blue-100">Atrium</Link>
         <ul className="flex list-none m-0 p-0 items-center">
           <li>
-            <NavLink 
+            <NavLinkWithWarning 
               to="/" 
               className={({ isActive }) => 
                 `px-4 py-2 mx-2 rounded-md transition-colors ${
@@ -32,7 +33,7 @@ function Header() {
               end
             >
               Home
-            </NavLink>
+            </NavLinkWithWarning>
           </li>
           
           {isAuthenticated && (
@@ -54,7 +55,7 @@ function Header() {
               </button>
               {isFormsOpen && (
                 <div className="absolute top-full left-0 mt-1 bg-white shadow-lg rounded-md overflow-hidden w-48 z-50">
-                  <NavLink 
+                  <NavLinkWithWarning 
                     to="/form" 
                     className={({ isActive }) => 
                       `block px-4 py-2 text-gray-800 hover:bg-blue-100 ${
@@ -64,8 +65,8 @@ function Header() {
                     onClick={() => setIsFormsOpen(false)}
                   >
                     Contact Form
-                  </NavLink>
-                  <NavLink 
+                  </NavLinkWithWarning>
+                  <NavLinkWithWarning 
                     to="/voice-form" 
                     className={({ isActive }) => 
                       `block px-4 py-2 text-gray-800 hover:bg-blue-100 ${
@@ -75,14 +76,14 @@ function Header() {
                     onClick={() => setIsFormsOpen(false)}
                   >
                     Voice Controlled Form
-                  </NavLink>
+                  </NavLinkWithWarning>
                 </div>
               )}
             </li>
           )}
           
           <li>
-            <NavLink 
+            <NavLinkWithWarning 
               to="/about" 
               className={({ isActive }) => 
                 `px-4 py-2 mx-2 rounded-md transition-colors ${
@@ -91,7 +92,7 @@ function Header() {
               }
             >
               About
-            </NavLink>
+            </NavLinkWithWarning>
           </li>
           
           <li className="ml-2">
@@ -106,7 +107,7 @@ function Header() {
                 </button>
               </div>
             ) : (
-              <NavLink
+              <NavLinkWithWarning
                 to="/login"
                 className={({ isActive }) => 
                   `px-4 py-2 bg-green-500 hover:bg-green-600 rounded-md transition-colors ${
@@ -115,7 +116,7 @@ function Header() {
                 }
               >
                 Login
-              </NavLink>
+              </NavLinkWithWarning>
             )}
           </li>
         </ul>

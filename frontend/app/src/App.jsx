@@ -8,6 +8,7 @@ import ProtectedRoute from './components/ProtectedRoute';
 import LoginPage from './pages/LoginPage';
 import { FormProvider } from './context/FormContext';
 import { AuthProvider } from './context/AuthContext';
+import { UnsavedChangesProvider } from './components/NavLinkWithWarning';
 import './App.css';
 
 function HomePage() {
@@ -55,39 +56,41 @@ function HomePage() {
 
 function App() {
   return (
-    <AuthProvider>
-      <FormProvider>
-        <Router>
-          <div className="min-h-screen bg-gray-50">
-            <Header />
-            <main className="pt-20 pb-8">
-              <Routes>
-                <Route path="/login" element={<LoginPage />} />
-                <Route path="/about" element={<AboutPage />} />
-                
-                <Route path="/" element={
-                  <ProtectedRoute>
-                    <HomePage />
-                  </ProtectedRoute>
-                } />
-                
-                <Route path="/form" element={
-                  <ProtectedRoute>
-                    <FormPage />
-                  </ProtectedRoute>
-                } />
-                
-                <Route path="/voice-form" element={
-                  <ProtectedRoute>
-                    <VoiceControlledForm />
-                  </ProtectedRoute>
-                } />
-              </Routes>
-            </main>
-          </div>
-        </Router>
-      </FormProvider>
-    </AuthProvider>
+    <Router>
+      <AuthProvider>
+        <FormProvider>
+          <UnsavedChangesProvider>
+            <div className="min-h-screen bg-gray-50">
+              <Header />
+              <main className="pt-20 pb-8">
+                <Routes>
+                  <Route path="/login" element={<LoginPage />} />
+                  <Route path="/about" element={<AboutPage />} />
+                  
+                  <Route path="/" element={
+                    <ProtectedRoute>
+                      <HomePage />
+                    </ProtectedRoute>
+                  } />
+                  
+                  <Route path="/form" element={
+                    <ProtectedRoute>
+                      <FormPage />
+                    </ProtectedRoute>
+                  } />
+                  
+                  <Route path="/voice-form" element={
+                    <ProtectedRoute>
+                      <VoiceControlledForm />
+                    </ProtectedRoute>
+                  } />
+                </Routes>
+              </main>
+            </div>
+          </UnsavedChangesProvider>
+        </FormProvider>
+      </AuthProvider>
+    </Router>
   );
 }
 
