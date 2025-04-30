@@ -3,9 +3,10 @@ uvicorn
 sqlalchemy
 databases
 asyncpg
-bcrypt
-jwt
+bcrypt==3.2.0
+PyJWT>=2.0.0
 python-multipart
 requests
 python-dotenv>=1.0.1
 passlib[bcrypt]
+psycopg2-binary

@@ -1,12 +1,12 @@
 import os
 import shutil
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 import jwt
 import requests
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, File, HTTPException, UploadFile
-from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
+from fastapi.security import APIKeyHeader, OAuth2PasswordRequestForm #OAuth2PasswordBearer
 from passlib.context import CryptContext
 from pydantic import BaseModel
 from sqlalchemy import Column, DateTime, ForeignKey, Integer, String, create_engine
@@ -22,8 +22,18 @@ DATABASE_NAME = os.getenv("DATABASE_NAME", "archeonotes.db")
 POSTGRES_PORT = int(os.getenv("POSTGRES_PORT", "5432"))
 ASR_API_URL = os.getenv("ASR_API_URL", "http://0.0.0.0:18040")
 # Database Setup
-DATABASE_URL = f"sqlite:///./{DATABASE_NAME}"
-engine = create_engine(DATABASE_URL, connect_args={"check_same_thread": False})
+#DATABASE_URL = f"sqlite:///./{DATABASE_NAME}"
+# engine = create_engine(DATABASE_URL, connect_args={"check_same_thread": False})
+# SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+# Base = declarative_base()
+DATABASE_URL = (
+    f"postgresql://{os.getenv('POSTGRES_USER', 'archeonotes')}:"
+    f"{os.getenv('POSTGRES_PASSWORD', 'secret')}@db:"
+    f"{os.getenv('POSTGRES_PORT', '5432')}/"
+    f"{os.getenv('POSTGRES_DB', 'archeonotes')}"
+)
+
+engine = create_engine(DATABASE_URL)
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 Base = declarative_base()
 
@@ -33,8 +43,8 @@ ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 30
 
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="token")
-
+#oauth2_scheme = OAuth2PasswordBearer(tokenUrl="token")
+oauth2_scheme = APIKeyHeader(name="Authorization")
 
 # Define Database Models
 class User(Base):
@@ -54,7 +64,7 @@ class ContextSheet(Base):
     title = Column(String, index=True)
     description = Column(String)
     created_by = Column(Integer, ForeignKey("users.id"))
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
     user = relationship("User")
 
@@ -84,9 +94,7 @@ def verify_password(plain_password, hashed_password):
 
 def create_access_token(data: dict, expires_delta: timedelta = None):
     to_encode = data.copy()
-    expire = datetime.now(datetime.timezone.utc) + (
-        expires_delta or timedelta(minutes=15)
-    )
+    expire = datetime.now(timezone.utc) + (expires_delta or timedelta(minutes=15))
     to_encode.update({"exp": expire})
     return jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
 
