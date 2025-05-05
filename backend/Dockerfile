@@ -10,6 +10,3 @@ RUN pip install --no-cache-dir --upgrade pip
 RUN pip install --no-cache-dir -r requirements.txt
 
 EXPOSE ${SERVER_PORT:-9500}
-
-# Command to run the FastAPI app
-CMD ["sh", "-c", "uvicorn server:app --host ${SERVER_HOST:-0.0.0.0} --port ${SERVER_PORT:-9500}"]

@@ -1,17 +1,21 @@
 import os
+import re
 import shutil
+import uuid
 from datetime import datetime, timedelta, timezone
+from typing import Optional
 
 import jwt
 import requests
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, File, HTTPException, UploadFile
-from fastapi.security import APIKeyHeader, OAuth2PasswordRequestForm #OAuth2PasswordBearer
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.security import APIKeyHeader, OAuth2PasswordRequestForm
 from passlib.context import CryptContext
 from pydantic import BaseModel
 from sqlalchemy import Column, DateTime, ForeignKey, Integer, String, create_engine
 from sqlalchemy.ext.declarative import declarative_base
-from sqlalchemy.orm import relationship, sessionmaker
+from sqlalchemy.orm import joinedload, relationship, sessionmaker
 
 # Load environment variables
 load_dotenv()
@@ -21,11 +25,8 @@ SERVER_PORT = int(os.getenv("SERVER_PORT", "9500"))
 DATABASE_NAME = os.getenv("DATABASE_NAME", "archeonotes.db")
 POSTGRES_PORT = int(os.getenv("POSTGRES_PORT", "5432"))
 ASR_API_URL = os.getenv("ASR_API_URL", "http://0.0.0.0:18040")
+
 # Database Setup
-#DATABASE_URL = f"sqlite:///./{DATABASE_NAME}"
-# engine = create_engine(DATABASE_URL, connect_args={"check_same_thread": False})
-# SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
-# Base = declarative_base()
 DATABASE_URL = (
     f"postgresql://{os.getenv('POSTGRES_USER', 'archeonotes')}:"
     f"{os.getenv('POSTGRES_PASSWORD', 'secret')}@db:"
@@ -43,8 +44,9 @@ ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 30
 
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
-#oauth2_scheme = OAuth2PasswordBearer(tokenUrl="token")
+# oauth2_scheme = OAuth2PasswordBearer(tokenUrl="token")
 oauth2_scheme = APIKeyHeader(name="Authorization")
+
 
 # Define Database Models
 class User(Base):
@@ -63,8 +65,12 @@ class ContextSheet(Base):
     id = Column(Integer, primary_key=True, index=True)
     title = Column(String, index=True)
     description = Column(String)
+    context_sheet_type = Column(String)
+    recording_filename = Column(String)
     created_by = Column(Integer, ForeignKey("users.id"))
-    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+    created_at = Column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
+    )
 
     user = relationship("User")
 
@@ -73,6 +79,13 @@ class ContextSheet(Base):
 Base.metadata.create_all(bind=engine)
 
 app = FastAPI()
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:4000", "http://asimov.athenarc.gr:4000"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 
 ### Utility Functions ###
@@ -149,7 +162,7 @@ async def register(user: UserCreate, db: SessionLocal = Depends(get_db)):
         username=user.username,
         full_name=user.full_name,
         email=user.email,
-        hashed_password=hashed_password
+        hashed_password=hashed_password,
     )
     db.add(new_user)
     db.commit()
@@ -167,7 +180,7 @@ async def login(
     access_token = create_access_token(
         {"sub": user.username}, timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
     )
-    
+
     # Return user info along with the token
     return {
         "access_token": access_token,
@@ -175,28 +188,60 @@ async def login(
         "user_info": {
             "username": user.username,
             "full_name": user.full_name,
-            "email": user.email
-        }
+            "email": user.email,
+        },
     }
 
 
-### 📜 Context Sheet Endpoints ###
-class ContextSheetCreate(BaseModel):
-    title: str
-    description: str
+### Context Sheet Endpoints ###
+
+
+def generate_safe_filename(extension: str) -> str:
+    """Generate a safe filename using UUID, removing any non-alphanumeric characters."""
+    # Generate UUID and remove hyphens
+    safe_uuid = str(uuid.uuid4()).replace("-", "")
+    return f"{safe_uuid}.{extension}"
 
 
 @app.post("/context-sheets/")
 async def create_context_sheet(
-    sheet: ContextSheetCreate,
+    title: str = Form(...),
+    description: str = Form(...),
+    context_sheet_type: str = Form(...),
+    audio: UploadFile = File(None),
     user: User = Depends(get_current_user),
-    db: SessionLocal = Depends(get_db),
+    db: Session = Depends(get_db),
 ):
+    # Generate unique filename if audio is present
+    recording_filename = None
+    if audio:
+        file_extension = (
+            audio.filename.split(".")[-1] if "." in audio.filename else "webm"
+        )
+        # Sanitize the extension to be safe
+        safe_extension = re.sub(r"[^a-zA-Z0-9]", "", file_extension)
+        recording_filename = generate_safe_filename(safe_extension)
+
+        # Create uploads directory if it doesn't exist
+        os.makedirs("uploads", exist_ok=True)
+
+        # Save the file
+        file_path = os.path.join("uploads", recording_filename)
+        with open(file_path, "wb") as buffer:
+            shutil.copyfileobj(audio.file, buffer)
+
+    # Create and save the context sheet with audio filename in a single call
     new_sheet = ContextSheet(
-        title=sheet.title, description=sheet.description, created_by=user.id
+        title=title,
+        description=description,
+        created_by=user.id,
+        context_sheet_type=context_sheet_type,
+        recording_filename=recording_filename,
     )
     db.add(new_sheet)
     db.commit()
+    db.refresh(new_sheet)
+
     return {"msg": "Context sheet created", "id": new_sheet.id}
 
 
@@ -216,6 +261,7 @@ async def get_context_sheet(
 ):
     sheet = (
         db.query(ContextSheet)
+        .options(joinedload(ContextSheet.user))
         .filter(ContextSheet.id == sheet_id, ContextSheet.created_by == user.id)
         .first()
     )
@@ -232,6 +278,7 @@ async def delete_context_sheet(
 ):
     sheet = (
         db.query(ContextSheet)
+        .options(joinedload(ContextSheet.user))
         .filter(ContextSheet.id == sheet_id, ContextSheet.created_by == user.id)
         .first()
     )
@@ -270,7 +317,7 @@ async def transcribe_audio(file: UploadFile = File(...)):
     return {"filename": file.filename, "transcription": transcription}
 
 
-### 📤 Export Context Sheet ###
+### Export Context Sheet ###
 @app.get("/export/{sheet_id}")
 async def export_context_sheet(
     sheet_id: int,

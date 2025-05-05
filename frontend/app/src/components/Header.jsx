@@ -20,9 +20,11 @@ function Header() {
   return (
     <header className="fixed top-0 left-0 right-0 bg-blue-600 text-white shadow-lg z-50">
       <nav className="container mx-auto px-4 h-16 flex items-center justify-between">
-        <Link to="/" className="text-2xl font-bold hover:text-blue-100">Atrium</Link>
+        <NavLinkWithWarning to="/" className="text-2xl font-bold hover:text-blue-100">
+          Atrium
+        </NavLinkWithWarning>
         <ul className="flex list-none m-0 p-0 items-center">
-          <li>
+          {/* <li>
             <NavLinkWithWarning 
               to="/" 
               className={({ isActive }) => 
@@ -34,7 +36,7 @@ function Header() {
             >
               Home
             </NavLinkWithWarning>
-          </li>
+          </li> */}
           
           {isAuthenticated && (
             <li className="relative">
@@ -55,7 +57,7 @@ function Header() {
               </button>
               {isFormsOpen && (
                 <div className="absolute top-full left-0 mt-1 bg-white shadow-lg rounded-md overflow-hidden w-48 z-50">
-                  <NavLinkWithWarning 
+                  {/* <NavLinkWithWarning 
                     to="/form" 
                     className={({ isActive }) => 
                       `block px-4 py-2 text-gray-800 hover:bg-blue-100 ${
@@ -65,7 +67,7 @@ function Header() {
                     onClick={() => setIsFormsOpen(false)}
                   >
                     Contact Form
-                  </NavLinkWithWarning>
+                  </NavLinkWithWarning> */}
                   <NavLinkWithWarning 
                     to="/voice-form" 
                     className={({ isActive }) => 
@@ -75,14 +77,14 @@ function Header() {
                     }
                     onClick={() => setIsFormsOpen(false)}
                   >
-                    Voice Controlled Form
+                    Sceleton sheet
                   </NavLinkWithWarning>
                 </div>
               )}
             </li>
           )}
           
-          <li>
+          {/* <li>
             <NavLinkWithWarning 
               to="/about" 
               className={({ isActive }) => 
@@ -93,12 +95,12 @@ function Header() {
             >
               About
             </NavLinkWithWarning>
-          </li>
+          </li> */}
           
           <li className="ml-2">
             {isAuthenticated ? (
               <div className="flex items-center">
-                <span className="mr-2 text-sm font-medium">Hi, {user.fullName}</span>
+                {/* <span className="mr-2 text-sm font-medium">Hi, {user.fullName}</span> */}
                 <button
                   onClick={handleLogout}
                   className="px-4 py-2 bg-red-500 hover:bg-red-600 rounded-md transition-colors"
