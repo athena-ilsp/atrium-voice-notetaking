@@ -12,7 +12,8 @@ from passlib.context import CryptContext
 from pydantic import BaseModel
 from sqlalchemy import Column, DateTime, ForeignKey, Integer, String, create_engine
 from sqlalchemy.ext.declarative import declarative_base
-from sqlalchemy.orm import relationship, sessionmaker
+from sqlalchemy.orm import relationship, sessionmaker, joinedload
+
 
 # Load environment variables
 load_dotenv()
@@ -61,6 +62,8 @@ class ContextSheet(Base):
     id = Column(Integer, primary_key=True, index=True)
     title = Column(String, index=True)
     description = Column(String)
+    context_sheet_type = Column(String)
+    recording_filename = Column(String)
     created_by = Column(Integer, ForeignKey("users.id"))
     created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
@@ -220,6 +223,7 @@ async def get_context_sheet(
 ):
     sheet = (
         db.query(ContextSheet)
+        .options(joinedload(ContextSheet.user))
         .filter(ContextSheet.id == sheet_id, ContextSheet.created_by == user.id)
         .first()
     )
@@ -236,6 +240,7 @@ async def delete_context_sheet(
 ):
     sheet = (
         db.query(ContextSheet)
+        .options(joinedload(ContextSheet.user))
         .filter(ContextSheet.id == sheet_id, ContextSheet.created_by == user.id)
         .first()
     )
