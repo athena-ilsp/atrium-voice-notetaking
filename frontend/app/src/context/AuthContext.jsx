@@ -23,55 +23,59 @@ export function AuthProvider({ children }) {
   }, []);
 
   const login = async (username, password) => {
-    // Mock authentication
-    if (username === 'user' && password === 'pass') {
-      const mockToken = 'mock-jwt-token';
-      localStorage.setItem('token', mockToken);
-      setUser({ 
-        username,
-        fullName: 'John Doe',
-        email: 'john.doe@example.com'
-      });
-      return true;
-    }
+    // // TEMPORARY: Use a hardcoded token and user_info due to CORS issues
+    // // Remove this and restore the real API call when CORS is fixed
+    // const access_token = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ0ZXN0IiwiZXhwIjoxNzQ2MDMwODAyfQ.ww5MTQjUMq9-1n0aXPSg5rGm-qYEv2NXpYbTr1jhtTg";
+    // const token_type = "bearer";
+    // const user_info = {
+    //   username: "test",
+    //   full_name: "Test Account",
+    //   email: "test@test.gr"
+    // };
+    // const token = `${token_type} ${access_token}`;
+    // localStorage.setItem('token', token);
+    // localStorage.setItem('user_info', JSON.stringify(user_info));
+    // setUser({
+    //   username: user_info.username,
+    //   fullName: user_info.full_name,
+    //   email: user_info.email,
+    // });
+    // return true;
+
     
-    /* 
-    // ACTUAL API IMPLEMENTATION:
+    // Uncomment this for real API call when CORS is fixed
     try {
-      // Create form data according to the backend's expected format
-      const formData = new FormData();
+      const formData = new URLSearchParams();
       formData.append('username', username);
       formData.append('password', password);
-      
-      // Call the backend token endpoint
-      const response = await axios.post('/token', formData, {
+      const apiBase = import.meta.env.VITE_API_BASE_URL;
+      const response = await fetch(`${apiBase}/token`, {
+        method: 'POST',
         headers: {
-          'Content-Type': 'application/x-www-form-urlencoded'
-        }
+          'Content-Type': 'application/x-www-form-urlencoded',
+        },
+        body: formData.toString(),
       });
-      
-      // Extract token and user info from response
-      const { access_token, token_type, user_info } = response.data;
-      
-      // Store the token
+      if (!response.ok) {
+        return false;
+      }
+      const data = await response.json();
+      const { access_token, token_type, user_info } = data;
+      if (!access_token || !user_info) return false;
       const token = `${token_type} ${access_token}`;
       localStorage.setItem('token', token);
-      
-      // Set user state with info from the backend
+      localStorage.setItem('user_info', JSON.stringify(user_info));
       setUser({
         username: user_info.username,
         fullName: user_info.full_name,
-        email: user_info.email
+        email: user_info.email,
       });
-      
       return true;
     } catch (error) {
       console.error('Login failed:', error);
       return false;
     }
-    */
     
-    return false;
   };
 
   const logout = () => {

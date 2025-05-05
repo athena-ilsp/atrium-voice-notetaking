@@ -1,3 +1,4 @@
+// test
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import Header from './components/Header';
 import FormPage from './pages/FormPage';
@@ -9,6 +10,7 @@ import LoginPage from './pages/LoginPage';
 import { FormProvider } from './context/FormContext';
 import { AuthProvider } from './context/AuthContext';
 import { UnsavedChangesProvider } from './components/NavLinkWithWarning';
+import useAppWakeLock from './hooks/useAppWakeLock';
 import './App.css';
 
 function HomePage() {
@@ -22,32 +24,31 @@ function HomePage() {
       
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-10">
         <div className="bg-white p-6 rounded-lg shadow-md">
-          <h2 className="text-xl font-semibold mb-4">About Our App</h2>
+          <h2 className="text-xl font-semibold mb-4">About</h2>
           <p className="text-gray-600">
-            This application demonstrates React Router for navigation, Tailwind CSS for styling,
-            and includes form handling with voice control capabilities.
+            Some desctiption.
           </p>
-          <div className="mt-4 flex justify-center">
+          {/* <div className="mt-4 flex justify-center">
             <a href="https://react.dev" target="_blank" className="flex items-center justify-center p-4 bg-gray-100 rounded-lg hover:bg-gray-200 w-24 h-24">
               <img src="/src/assets/react.svg" className="h-16" alt="React logo" />
             </a>
-          </div>
+          </div> */}
         </div>
         
         <div className="bg-white p-6 rounded-lg shadow-md">
           <h2 className="text-xl font-semibold mb-4">Features</h2>
-          <ul className="list-disc pl-5 space-y-2 text-gray-600">
-            <li>Multi-page navigation with React Router</li>
-            <li>Responsive design with Tailwind CSS</li>
+          <ul className="list-disc pl-5 space-y-2 text-gray-600 text-left">
+            {/* <li>Multi-page navigation with React Router</li>
+            <li>Responsive design with Tailwind CSS</li> */}
             <li>Voice-controlled form input</li>
             <li>Data tables with sorting, filtering, and pagination</li>
             <li>Form submission tracking</li>
           </ul>
-          <div className="mt-4 flex justify-center">
+          {/* <div className="mt-4 flex justify-center">
             <a href="https://vite.dev" target="_blank" className="flex items-center justify-center p-4 bg-gray-100 rounded-lg hover:bg-gray-200 w-24 h-24">
               <img src="/vite.svg" className="h-16" alt="Vite logo" />
             </a>
-          </div>
+          </div> */}
         </div>
       </div>
     </div>
@@ -55,6 +56,7 @@ function HomePage() {
 }
 
 function App() {
+  const { isSupported: wakeLockSupported, isActive: wakeLockActive } = useAppWakeLock(true);
   return (
     <Router>
       <AuthProvider>
@@ -62,6 +64,12 @@ function App() {
           <UnsavedChangesProvider>
             <div className="min-h-screen bg-gray-50">
               <Header />
+              {/* Wake Lock Status */}
+              <div className="fixed bottom-0 right-0 m-2 z-50 text-xs text-gray-600 bg-white bg-opacity-80 px-2 py-1 rounded shadow">
+                {wakeLockSupported
+                  ? (wakeLockActive ? 'Screen will stay on' : 'Screen may sleep')
+                  : 'Wake Lock not supported'}
+              </div>
               <main className="pt-20 pb-8">
                 <Routes>
                   <Route path="/login" element={<LoginPage />} />
