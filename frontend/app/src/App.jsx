@@ -1,7 +1,7 @@
 // test
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import Header from './components/Header';
-import FormPage from './pages/FormPage';
+//import FormPage from './pages/FormPage';
 import AboutPage from './pages/AboutPage';
 import VoiceControlledForm from './pages/VoiceControlledForm';
 import FormSubmissionsTable from './components/FormSubmissionsTable';
@@ -81,11 +81,11 @@ function App() {
                     </ProtectedRoute>
                   } />
                   
-                  <Route path="/form" element={
+                  {/* <Route path="/form" element={
                     <ProtectedRoute>
                       <FormPage />
                     </ProtectedRoute>
-                  } />
+                  } /> */}
                   
                   <Route path="/voice-form" element={
                     <ProtectedRoute>
