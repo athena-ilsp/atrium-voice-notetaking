@@ -69,3 +69,4 @@ frontend/app/.vscode/
 # Misc
 frontend/app/.DS_Store
 frontend/app/Thumbs.db
+backend/populate_mock.py
