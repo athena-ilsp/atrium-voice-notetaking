@@ -1,19 +1,19 @@
 import os
 import shutil
 from datetime import datetime, timedelta, timezone
+from typing import Optional
 
 import jwt
 import requests
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, File, HTTPException, UploadFile
-from fastapi.security import APIKeyHeader, OAuth2PasswordRequestForm
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.security import APIKeyHeader, OAuth2PasswordRequestForm
 from passlib.context import CryptContext
 from pydantic import BaseModel
 from sqlalchemy import Column, DateTime, ForeignKey, Integer, String, create_engine
 from sqlalchemy.ext.declarative import declarative_base
-from sqlalchemy.orm import relationship, sessionmaker, joinedload
-
+from sqlalchemy.orm import joinedload, relationship, sessionmaker
 
 # Load environment variables
 load_dotenv()
@@ -42,8 +42,9 @@ ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 30
 
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
-#oauth2_scheme = OAuth2PasswordBearer(tokenUrl="token")
+# oauth2_scheme = OAuth2PasswordBearer(tokenUrl="token")
 oauth2_scheme = APIKeyHeader(name="Authorization")
+
 
 # Define Database Models
 class User(Base):
@@ -65,7 +66,9 @@ class ContextSheet(Base):
     context_sheet_type = Column(String)
     recording_filename = Column(String)
     created_by = Column(Integer, ForeignKey("users.id"))
-    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+    created_at = Column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
+    )
 
     user = relationship("User")
 
@@ -75,12 +78,13 @@ Base.metadata.create_all(bind=engine)
 
 app = FastAPI()
 app.add_middleware(
-     CORSMiddleware,
-     allow_origins=["*"],  # Or specify your frontend URL
-     allow_credentials=True,
-     allow_methods=["*"],
-     allow_headers=["*"],
- )
+    CORSMiddleware,
+    allow_origins=["*"],  # Or specify your frontend URL
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
 
 ### Utility Functions ###
 def get_db():
@@ -156,7 +160,7 @@ async def register(user: UserCreate, db: SessionLocal = Depends(get_db)):
         username=user.username,
         full_name=user.full_name,
         email=user.email,
-        hashed_password=hashed_password
+        hashed_password=hashed_password,
     )
     db.add(new_user)
     db.commit()
@@ -174,7 +178,7 @@ async def login(
     access_token = create_access_token(
         {"sub": user.username}, timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
     )
-    
+
     # Return user info along with the token
     return {
         "access_token": access_token,
@@ -182,8 +186,8 @@ async def login(
         "user_info": {
             "username": user.username,
             "full_name": user.full_name,
-            "email": user.email
-        }
+            "email": user.email,
+        },
     }
 
 
@@ -191,6 +195,8 @@ async def login(
 class ContextSheetCreate(BaseModel):
     title: str
     description: str
+    context_sheet_type: str
+    recording_filename: Optional[str] = None
 
 
 @app.post("/context-sheets/")
@@ -200,7 +206,11 @@ async def create_context_sheet(
     db: SessionLocal = Depends(get_db),
 ):
     new_sheet = ContextSheet(
-        title=sheet.title, description=sheet.description, created_by=user.id
+        title=sheet.title,
+        context_sheet_type=sheet.context_sheet_type,
+        description=sheet.description,
+        created_by=user.id,
+        recording_filename=sheet.recording_filename,
     )
     db.add(new_sheet)
     db.commit()
