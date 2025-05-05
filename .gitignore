@@ -37,3 +37,4 @@ backend/.ruff_cache/
 .DS_Store
 Thumbs.db
 
+frontend/app/package-lock.json
