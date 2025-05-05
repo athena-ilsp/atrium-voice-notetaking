@@ -1,10 +1,13 @@
 import { useMemo, useEffect, useState } from 'react';
 import DataTable from './DataTable';
+import { useNavigate } from 'react-router-dom';
+import { Edit, Eye, Mic, Volume2 } from 'lucide-react';
 
 export default function FormSubmissionsTable() {
   const [data, setData] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const navigate = useNavigate();
 
   useEffect(() => {
     const fetchSheets = async () => {
@@ -29,6 +32,12 @@ export default function FormSubmissionsTable() {
     };
     fetchSheets();
   }, []);
+
+  const handleRowClick = (row) => {
+    const path = `/voice-form/${row.id}`;
+    console.log('Navigating to:', path);
+    navigate(path);
+  };
 
   const columns = useMemo(
     () => [
@@ -62,6 +71,55 @@ export default function FormSubmissionsTable() {
         cell: (info) => new Date(info.getValue()).toLocaleString(),
         size: 180,
       },
+      {
+        accessorKey: 'recording_filename',
+        header: 'Recording',
+        cell: (info) => {
+          const hasRecording = !!info.getValue();
+          const canEdit = info.row.original.can_edit;
+          
+          if (!hasRecording) {
+            return (
+              <span className="text-gray-400 text-xs px-2.5 py-0.5 flex items-center">
+                None
+              </span>
+            );
+          }
+          
+          return (
+            <div className="relative group">
+              <span className={`${canEdit ? 'bg-purple-100 text-purple-800' : 'bg-gray-100 text-gray-600'} text-xs font-medium px-2.5 py-0.5 rounded-full flex items-center`}>
+                <Volume2 className="h-3 w-3 mr-1" /> 
+                {canEdit ? 'Playable' : 'Restricted'}
+              </span>
+              <div className="invisible group-hover:visible absolute z-10 w-48 p-2 mt-1 text-xs bg-black text-white rounded shadow-lg">
+                {canEdit 
+                  ? 'You can play this recording since you created it'
+                  : 'Only the creator can play this recording'}
+              </div>
+            </div>
+          );
+        },
+        size: 110,
+      },
+      {
+        accessorKey: 'can_edit',
+        header: 'Access',
+        cell: (info) => (
+          <div className="flex items-center">
+            {info.getValue() ? (
+              <span className="bg-green-100 text-green-800 text-xs font-medium px-2.5 py-0.5 rounded-full flex items-center">
+                <Edit className="h-3 w-3 mr-1" /> Edit
+              </span>
+            ) : (
+              <span className="bg-gray-100 text-gray-800 text-xs font-medium px-2.5 py-0.5 rounded-full flex items-center">
+                <Eye className="h-3 w-3 mr-1" /> View
+              </span>
+            )}
+          </div>
+        ),
+        size: 100,
+      },
     ],
     []
   );
@@ -69,9 +127,10 @@ export default function FormSubmissionsTable() {
   return (
     <div className="w-full">
       <h2 className="text-2xl font-bold mb-4">Form Submissions</h2>
+      
       {loading && <div>Loading...</div>}
       {error && <div className="text-red-600">{error}</div>}
-      {!loading && !error && <DataTable data={data} columns={columns} />}
+      {!loading && !error && <DataTable data={data} columns={columns} onRowClick={handleRowClick} />}
     </div>
   );
 } 

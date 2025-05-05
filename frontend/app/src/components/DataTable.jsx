@@ -8,7 +8,7 @@ import {
   flexRender,
 } from '@tanstack/react-table';
 
-export default function DataTable({ data, columns }) {
+export default function DataTable({ data, columns, onRowClick }) {
   const [sorting, setSorting] = useState([]);
   const [globalFilter, setGlobalFilter] = useState('');
   
@@ -77,7 +77,14 @@ export default function DataTable({ data, columns }) {
           <tbody className="divide-y divide-gray-100 border-t border-gray-100">
             {table.getRowModel().rows.length ? (
               table.getRowModel().rows.map((row) => (
-                <tr key={row.id} className="hover:bg-gray-50">
+                <tr 
+                  key={row.id} 
+                  className="hover:bg-blue-100 active:bg-blue-200 cursor-pointer transition-colors duration-150 text-blue-700"
+                  onClick={() => {
+                    console.log('Row clicked:', row.original);
+                    if (onRowClick) onRowClick(row.original);
+                  }}
+                >
                   {row.getVisibleCells().map((cell) => (
                     <td key={cell.id} className="px-6 py-4">
                       {flexRender(

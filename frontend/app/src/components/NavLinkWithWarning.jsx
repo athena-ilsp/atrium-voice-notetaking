@@ -12,6 +12,13 @@ const UnsavedChangesContext = createContext({
 // Provider to track forms with unsaved changes
 export function UnsavedChangesProvider({ children }) {
   const [formsWithUnsavedChanges, setFormsWithUnsavedChanges] = useState({});
+  const location = useLocation();
+  
+  // Debug log
+  useEffect(() => {
+    console.log('Current location:', location.pathname);
+    console.log('Forms with unsaved changes:', formsWithUnsavedChanges);
+  }, [location.pathname, formsWithUnsavedChanges]);
   
   const registerForm = useCallback((formId, hasUnsavedChanges) => {
     setFormsWithUnsavedChanges(prev => ({

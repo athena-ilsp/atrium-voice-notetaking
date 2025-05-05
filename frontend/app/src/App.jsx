@@ -7,6 +7,7 @@ import VoiceControlledForm from './pages/VoiceControlledForm';
 import FormSubmissionsTable from './components/FormSubmissionsTable';
 import ProtectedRoute from './components/ProtectedRoute';
 import LoginPage from './pages/LoginPage';
+import RegisterPage from './pages/RegisterPage';
 import { FormProvider } from './context/FormContext';
 import { AuthProvider } from './context/AuthContext';
 import { UnsavedChangesProvider } from './components/NavLinkWithWarning';
@@ -73,6 +74,7 @@ function App() {
               <main className="pt-20 pb-8">
                 <Routes>
                   <Route path="/login" element={<LoginPage />} />
+                  <Route path="/register" element={<RegisterPage />} />
                   <Route path="/about" element={<AboutPage />} />
                   
                   <Route path="/" element={
@@ -88,6 +90,12 @@ function App() {
                   } /> */}
                   
                   <Route path="/voice-form" element={
+                    <ProtectedRoute>
+                      <VoiceControlledForm />
+                    </ProtectedRoute>
+                  } />
+                  
+                  <Route path="/voice-form/:id" element={
                     <ProtectedRoute>
                       <VoiceControlledForm />
                     </ProtectedRoute>

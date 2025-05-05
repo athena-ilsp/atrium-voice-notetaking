@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 
 function LoginPage() {
@@ -88,7 +88,8 @@ function LoginPage() {
         </form>
         
         <div className="mt-6 text-center text-sm">
-          <p>Demo credentials: username = "user", password = "pass"</p>
+          <p>Demo credentials: username = "test", password = "test"</p>
+          <p className="mt-4">Don't have an account yet? <Link to="/register" className="text-blue-600 hover:underline">Register here</Link></p>
         </div>
       </div>
     </div>

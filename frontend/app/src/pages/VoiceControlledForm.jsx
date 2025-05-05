@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect, useCallback, useMemo } from "react";
 import SpeechRecognition, { useSpeechRecognition } from "react-speech-recognition";
 import { useFormContext } from "../context/FormContext";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { useUnsavedChangesWarning } from "../hooks/useUnsavedChangesWarning";
 import { useRegisterUnsavedChanges } from "../components/NavLinkWithWarning";
@@ -11,9 +11,11 @@ import { useAudioRecorder } from "../hooks/useAudioRecorder1";
 import { v4 as uuidv4 } from "uuid";
 import { Mic } from 'lucide-react';
 import { useBlocker } from '../hooks/useBlocker';
+import { Loader } from 'lucide-react';  // Import Loader icon
 
 export default function VoiceControlledForm() {
   const [formData, setFormData] = useState({ title: '', description: '' });
+  const [initialFormData, setInitialFormData] = useState({ title: '', description: '' });
   const [focusedField, setFocusedField] = useState('title');
   const [browserSupported, setBrowserSupported] = useState(true);
   const [cursorPositions, setCursorPositions] = useState({ title: 0, description: 0 });
@@ -24,10 +26,31 @@ export default function VoiceControlledForm() {
   const [isListening, setIsListening] = useState(false);
   const [isStopping, setIsStopping] = useState(false);
   const [submitError, setSubmitError] = useState('');
+  const [isEditMode, setIsEditMode] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+  const [canEdit, setCanEdit] = useState(false);
+  const [existingRecordingUrl, setExistingRecordingUrl] = useState(null);
   
   const { addFormSubmission } = useFormContext();
+  const navigate = useNavigate();
+  const { isAuthenticated, user } = useAuth();
+  const { id } = useParams(); // Get the form ID from URL parameters
+  
+  // Define hasUnsavedChanges condition - only if editable AND actually changed
+  const hasUnsavedChanges = 
+    canEdit && // Only consider changes if the user can edit
+    formModified && // Form has been modified
+    !submitted && // Not already submitted
+    (formData.title !== initialFormData.title || formData.description !== initialFormData.description); // Actual change from initial state
+  
+  // Register with the UnsavedChangesProvider (for NavLinkWithWarning)
+  useRegisterUnsavedChanges('voice-form', hasUnsavedChanges);
+  // Use the unified navigation blocker
+  useBlocker(hasUnsavedChanges, 'You have unsaved changes. Are you sure you want to leave?');
+  
   // Audio recording
-  const userId = 1; // Replace with dynamic user ID from auth
+  const userId = user?.id || 0; // Use actual user ID from Auth context
+  console.log('Current user ID:', userId);
   const [recordingSessionId, setRecordingSessionId] = useState(() => {
     const existing = localStorage.getItem("session_id");
     if (existing) return existing;
@@ -37,19 +60,100 @@ export default function VoiceControlledForm() {
   });
 
   const { audioURL, startRecording, stopRecording, getAudioBlob } = useAudioRecorder(userId, recordingSessionId);
+  
+  // Fetch form data if in edit mode
+  useEffect(() => {
+    if (id) {
+      setIsEditMode(true);
+      setIsLoading(true);
+      
+      const fetchFormData = async () => {
+        try {
+          const apiBase = import.meta.env.VITE_API_BASE_URL;
+          const token = localStorage.getItem('token');
+          const response = await fetch(`${apiBase}/context-sheets/${id}`, {
+            headers: {
+              'Authorization': token,
+            },
+          });
+          
+          if (!response.ok) {
+            throw new Error('Failed to fetch form data');
+          }
+          
+          const data = await response.json();
+          console.log('Fetched form data:', data);
+          
+          // Use the can_edit flag from the API response
+          setCanEdit(data.can_edit);
+          
+          const loadedFormData = {
+            title: data.title || '',
+            description: data.description || '',
+          };
+          
+          // Set both current and initial form data
+          setFormData(loadedFormData);
+          setInitialFormData(loadedFormData);
+          
+          // If there's a recording, set up the URL for playback
+          if (data.recording_filename) {
+            // Create a URL that includes the token - this will be used for a custom fetch
+            const recordingFilename = data.recording_filename;
+            setExistingRecordingUrl(`${apiBase}/recordings/${recordingFilename}`);
+            
+            // Only try to preload the audio if user can edit (is the creator)
+            if (data.can_edit) {
+              // Try to preload the audio with authorization headers
+              const fetchAudio = async () => {
+                try {
+                  const audioResponse = await fetch(`${apiBase}/recordings/${recordingFilename}`, {
+                    headers: {
+                      'Authorization': token,
+                    },
+                  });
+                  
+                  if (!audioResponse.ok) {
+                    if (audioResponse.status === 403) {
+                      console.log('Access denied for audio: user is not the creator');
+                      // Don't show an error message since this is expected behavior
+                      return;
+                    }
+                    throw new Error(`Failed to fetch audio: ${audioResponse.status}`);
+                  }
+                  
+                  // Create an object URL from the audio blob
+                  const audioBlob = await audioResponse.blob();
+                  const audioObjectUrl = URL.createObjectURL(audioBlob);
+                  setExistingRecordingUrl(audioObjectUrl);
+                } catch (audioErr) {
+                  console.error('Error fetching audio:', audioErr);
+                  setSubmitError('Failed to load the existing recording.');
+                }
+              };
+              
+              fetchAudio();
+            }
+          }
+          
+        } catch (err) {
+          setSubmitError('Error loading form: ' + err.message);
+        } finally {
+          setIsLoading(false);
+        }
+      };
+      
+      fetchFormData();
+    }
+    
+    // Clean up object URL when component unmounts
+    return () => {
+      if (existingRecordingUrl && existingRecordingUrl.startsWith('blob:')) {
+        URL.revokeObjectURL(existingRecordingUrl);
+      }
+    };
+  }, [id]);
 
-
-  const navigate = useNavigate();
-  const { isAuthenticated } = useAuth();
-  
-  // Define hasUnsavedChanges condition
-  const hasUnsavedChanges = formModified && !submitted;
-  
-  // Register with the UnsavedChangesProvider (for NavLinkWithWarning)
-  useRegisterUnsavedChanges('voice-form', hasUnsavedChanges);
-  // Use the unified navigation blocker
-  useBlocker(hasUnsavedChanges, 'You have unsaved changes. Are you sure you want to leave?');
-  
   const fieldRefs = {
     title: useRef(null),
     description: useRef(null),
@@ -132,29 +236,53 @@ export default function VoiceControlledForm() {
         body.append('title', formData.title);
         body.append('description', formData.description);
       }
+      
+      // Set the endpoint and method based on edit mode
+      const endpoint = isEditMode 
+        ? `${apiBase}/context-sheets/${id}` 
+        : `${apiBase}/context-sheets/`;
+      const method = isEditMode ? 'PUT' : 'POST';
+      
       // Do not set Content-Type, browser will set it with boundary
-      const response = await fetch(`${apiBase}/context-sheets/`, {
-        method: 'POST',
+      const response = await fetch(endpoint, {
+        method,
         headers,
         body,
       });
+      
       if (!response.ok) throw new Error('Failed to submit form');
+      
       setSubmitted(true);
       setFormModified(false);
+      
       setTimeout(() => {
-        setFormData({ title: '', description: '' });
-        setCursorPositions({ title: 0, description: 0 });
-        setSubmitted(false);
+        if (isEditMode) {
+          // Return to the forms list
+          navigate('/');
+        } else {
+          // Clear the form for a new entry
+          setFormData({ title: '', description: '' });
+          setCursorPositions({ title: 0, description: 0 });
+          setSubmitted(false);
+        }
       }, 3000);
     } catch (err) {
       setSubmitError('Submission failed: ' + err.message);
     }
-  }, [formData, audioURL, getAudioBlob]);
+  }, [formData, audioURL, isRecording, stopRecording, getAudioBlob, isEditMode, id, navigate]);
 
   const handleInputChange = useCallback((e, field) => {
     const { value } = e.target;
     setFormData((prev) => ({ ...prev, [field]: value }));
-  }, []);
+    
+    // Update formModified based on actual changes from initial state
+    const updatedFormData = { ...formData, [field]: value };
+    const hasChanged = 
+      updatedFormData.title !== initialFormData.title || 
+      updatedFormData.description !== initialFormData.description;
+    
+    setFormModified(hasChanged);
+  }, [formData, initialFormData]);
 
   const handleCursorPosition = useCallback((e, field) => {
     const cursorPos = e.target.selectionStart;
@@ -306,19 +434,28 @@ export default function VoiceControlledForm() {
 
   return (
     <div className="container mx-auto px-4 py-8 max-w-2xl">
-      <h2 className="text-3xl font-bold mb-6 text-center">Sceleton sheet</h2>
+      <h2 className="text-3xl font-bold mb-6 text-center">
+        {isEditMode ? 'Edit Context Sheet' : 'New Context Sheet'}
+      </h2>
+      
+      {isLoading && (
+        <div className="flex items-center justify-center p-8">
+          <Loader className="h-8 w-8 animate-spin text-blue-500" />
+          <span className="ml-2 text-blue-500 font-medium">Loading form data...</span>
+        </div>
+      )}
+      
+      {isEditMode && !canEdit && !isLoading && (
+        <div className="mb-6 bg-yellow-100 border border-yellow-400 text-yellow-700 px-4 py-3 rounded relative" role="alert">
+          <strong className="font-bold">View only mode!</strong>
+          <span className="block sm:inline"> You can view this form but cannot edit it as you are not the creator. Only the original creator can make changes.</span>
+        </div>
+      )}
       
       {submitted && (
         <div className="mb-6 bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded relative" role="alert">
           <strong className="font-bold">Success!</strong>
-          <span className="block sm:inline"> Your form has been submitted successfully.</span>
-        </div>
-      )}
-      
-      {formModified && !submitted && (
-        <div className="mb-6 bg-yellow-100 border border-yellow-400 text-yellow-700 px-4 py-3 rounded relative" role="alert">
-          <strong className="font-bold">Unsaved changes!</strong>
-          <span className="block sm:inline"> You have unsaved changes. Please submit the form or you'll lose your data if you navigate away.</span>
+          <span className="block sm:inline"> Your form has been {isEditMode ? 'updated' : 'submitted'} successfully.</span>
         </div>
       )}
       
@@ -329,102 +466,182 @@ export default function VoiceControlledForm() {
       )}
       
       <form onSubmit={handleSubmit} className="bg-white shadow-md rounded-lg p-6 mb-6">
-        {['title', 'description'].map((field, index) => (
-          <div key={index} className="mb-4">
-            <label
-              htmlFor={field}
-              className={`block text-gray-700 mb-2 ${focusedField === field ? 'font-bold text-blue-600' : ''}`}
-            >
-              {field.charAt(0).toUpperCase() + field.slice(1)}
-            </label>
-            <input
-              id={field}
-              type="text"
-              ref={fieldRefs[field]}
-              value={formData[field]}
-              onChange={(e) => handleInputChange(e, field)}
-              onFocus={() => setFocusedField(field)}
-              onSelect={(e) => handleCursorPosition(e, field)}
-              onKeyUp={(e) => handleCursorPosition(e, field)}
-              onMouseUp={(e) => handleCursorPosition(e, field)}
-              onClick={(e) => handleCursorPosition(e, field)}
-              className={`w-full px-3 py-2 border ${
-                focusedField === field
-                  ? 'border-blue-500 ring-2 ring-blue-200'
-                  : 'border-gray-300'
-              } rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500`}
-            />
-          </div>
-        ))}
+        <div className="mb-4">
+          <label
+            htmlFor="title"
+            className={`block text-gray-700 mb-2 ${focusedField === 'title' ? 'font-bold text-blue-600' : ''}`}
+          >
+            Context Number
+          </label>
+          <input
+            id="title"
+            type="text"
+            ref={fieldRefs.title}
+            value={formData.title}
+            onChange={(e) => handleInputChange(e, 'title')}
+            onFocus={() => setFocusedField('title')}
+            onSelect={(e) => handleCursorPosition(e, 'title')}
+            onKeyUp={(e) => handleCursorPosition(e, 'title')}
+            onMouseUp={(e) => handleCursorPosition(e, 'title')}
+            onClick={(e) => handleCursorPosition(e, 'title')}
+            disabled={isEditMode && !canEdit} // Disable if in view-only mode
+            className={`w-full px-3 py-2 border ${
+              focusedField === 'title'
+                ? 'border-blue-500 ring-2 ring-blue-200'
+                : 'border-gray-300'
+            } rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 ${
+              isEditMode && !canEdit ? 'bg-gray-100' : ''
+            }`}
+          />
+        </div>
+        
+        <div className="mb-4">
+          <label
+            htmlFor="description"
+            className={`block text-gray-700 mb-2 ${focusedField === 'description' ? 'font-bold text-blue-600' : ''}`}
+          >
+            Description
+          </label>
+          <textarea
+            id="description"
+            ref={fieldRefs.description}
+            value={formData.description}
+            onChange={(e) => handleInputChange(e, 'description')}
+            onFocus={() => setFocusedField('description')}
+            onSelect={(e) => handleCursorPosition(e, 'description')}
+            onKeyUp={(e) => handleCursorPosition(e, 'description')}
+            onMouseUp={(e) => handleCursorPosition(e, 'description')}
+            onClick={(e) => handleCursorPosition(e, 'description')}
+            disabled={isEditMode && !canEdit} // Disable if in view-only mode
+            rows={6}
+            className={`w-full px-3 py-2 border ${
+              focusedField === 'description'
+                ? 'border-blue-500 ring-2 ring-blue-200'
+                : 'border-gray-300'
+            } rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 ${
+              isEditMode && !canEdit ? 'bg-gray-100' : ''
+            }`}
+          />
+        </div>
+        
         <button
           type="submit"
-          className="bg-blue-500 text-white px-4 py-2 rounded-md hover:bg-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-500 mr-2"
+          disabled={isEditMode && !canEdit} // Disable if in view-only mode
+          className={`bg-blue-500 text-white px-4 py-2 rounded-md hover:bg-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-500 mr-2 ${
+            isEditMode && !canEdit ? 'opacity-50 cursor-not-allowed' : ''
+          }`}
         >
-          Submit
+          {isEditMode ? 'Update' : 'Submit'}
         </button>
+        
+        {isEditMode && (
+          <button
+            type="button"
+            onClick={() => navigate('/')}
+            className="bg-gray-500 text-white px-4 py-2 rounded-md hover:bg-gray-600 focus:outline-none focus:ring-2 focus:ring-gray-500"
+          >
+            Cancel
+          </button>
+        )}
       </form>
       
-      {/* Recording toggle switch */}
-      <div className="flex items-center mb-4">
-        <span className="mr-2 font-medium text-gray-700">Audio Recording</span>
-        <button
-          type="button"
-          role="switch"
-          aria-checked={recordingEnabled}
-          onClick={() => setRecordingEnabled((v) => !v)}
-          className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500 ${recordingEnabled ? 'bg-purple-600' : 'bg-gray-300'}`}
-        >
-          <span
-            className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${recordingEnabled ? 'translate-x-5' : 'translate-x-1'}`}
-          />
-        </button>
-        <span className="ml-2 text-xs text-gray-500">{recordingEnabled ? 'On' : 'Off'}</span>
-      </div>
-
-      {/* Listening toggle button with mic icon */}
-      <div className="flex flex-wrap gap-2 mb-4">
-        <button
-          type="button"
-          onClick={handleListeningToggle}
-          disabled={isStopping}
-          className={`w-12 h-12 flex items-center justify-center rounded-full p-0 focus:outline-none focus:ring-2 transition-colors duration-200 ${
-            isListening ? 'bg-green-600 text-white' : 'bg-gray-300 text-gray-700 hover:bg-gray-400'
-          } ${isStopping ? 'opacity-50 cursor-not-allowed' : ''}`}
-          aria-pressed={isListening}
-          aria-label={isListening ? 'Stop Listening' : 'Start Listening'}
-        >
-          <Mic size={36} />
-        </button>
-        <button 
-          onClick={tempResetTranscript}
-          className="bg-gray-500 text-white px-4 py-2 rounded-md hover:bg-gray-600 focus:outline-none focus:ring-2 focus:ring-gray-500"
-        >
-          Reset
-        </button>
-      </div>
-
-      {audioURL && (
-        <div className="mt-4">
-          <p className="text-sm font-medium text-gray-600 mb-1">Playback:</p>
-          <audio controls src={audioURL} />
+      {/* Add the audio playback section */}
+      {isEditMode && existingRecordingUrl && (
+        <div className="mt-4 p-4 bg-gray-50 rounded-lg border border-gray-200 mb-6">
+          <h3 className="text-lg font-medium text-gray-800 mb-2">Existing Recording</h3>
+          <p className="text-sm text-gray-600 mb-2">
+            {canEdit 
+              ? "This context sheet has an audio recording attached. You can listen to it below:" 
+              : "This context sheet has an audio recording attached, but only the creator can play it."}
+          </p>
+          {canEdit ? (
+            <audio 
+              controls 
+              src={existingRecordingUrl} 
+              className="w-full"
+              controlsList="nodownload"
+              onError={(e) => {
+                console.error("Audio playback error:", e);
+                setSubmitError("Failed to load the audio recording. Please try refreshing the page.");
+              }}
+            />
+          ) : (
+            <div className="bg-gray-200 p-3 rounded text-center text-gray-600">
+              Audio playback restricted to the creator
+            </div>
+          )}
         </div>
       )}
       
-      <div className="mt-6 p-4 bg-gray-100 rounded-lg">
-        <p className="font-medium">Current field: <span className="text-blue-600">{focusedField}</span></p>
-        <p className="font-medium">Cursor position: <span className="text-blue-600">{cursorPositions[focusedField]}</span></p>
-        <p className="mt-2"><strong>Transcript:</strong> <span className="italic">{transcript}</span></p>
-        
-        <div className="mt-4 bg-yellow-50 p-3 rounded-md border border-yellow-200">
-          <p className="text-sm text-gray-700 font-medium">Voice Commands:</p>
-          <ul className="list-disc pl-5 text-sm text-gray-600 mt-1">
-            <li>"next field" - Move to the next input</li>
-            <li>"previous field" - Move to the previous input</li>
-            <li>"clearfield" - Clear the current field</li>
-            <li>"submit form" - Submit the form</li>
-          </ul>
+      {/* Show recording controls if editable */}
+      {(!isEditMode || (isEditMode && canEdit)) && (
+        <>
+          {/* Recording toggle switch */}
+          <div className="flex items-center mb-4">
+            <span className="mr-2 font-medium text-gray-700">Audio Recording</span>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={recordingEnabled}
+              onClick={() => setRecordingEnabled((v) => !v)}
+              className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500 ${recordingEnabled ? 'bg-purple-600' : 'bg-gray-300'}`}
+            >
+              <span
+                className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${recordingEnabled ? 'translate-x-5' : 'translate-x-1'}`}
+              />
+            </button>
+            <span className="ml-2 text-xs text-gray-500">{recordingEnabled ? 'On' : 'Off'}</span>
+          </div>
+
+          {/* Listening toggle button with mic icon */}
+          <div className="flex flex-wrap gap-2 mb-4">
+            <button
+              type="button"
+              onClick={handleListeningToggle}
+              disabled={isStopping}
+              className={`w-12 h-12 flex items-center justify-center rounded-full p-0 focus:outline-none focus:ring-2 transition-colors duration-200 ${
+                isListening ? 'bg-green-600 text-white' : 'bg-gray-300 text-gray-700 hover:bg-gray-400'
+              } ${isStopping ? 'opacity-50 cursor-not-allowed' : ''}`}
+              aria-pressed={isListening}
+              aria-label={isListening ? 'Stop Listening' : 'Start Listening'}
+            >
+              <Mic size={36} />
+            </button>
+            <button 
+              onClick={tempResetTranscript}
+              className="bg-gray-500 text-white px-4 py-2 rounded-md hover:bg-gray-600 focus:outline-none focus:ring-2 focus:ring-gray-500"
+            >
+              Reset
+            </button>
+          </div>
+        </>
+      )}
+      
+      {/* Show current recording playback if available */}
+      {audioURL && (
+        <div className="mt-4">
+          <p className="text-sm font-medium text-gray-600 mb-1">Current Recording:</p>
+          <audio controls src={audioURL} className="w-full" />
         </div>
-      </div>
+      )}
+      
+      {(!isEditMode || (isEditMode && canEdit)) && (
+        <div className="mt-6 p-4 bg-gray-100 rounded-lg">
+          <p className="font-medium">Current field: <span className="text-blue-600">{focusedField}</span></p>
+          <p className="font-medium">Cursor position: <span className="text-blue-600">{cursorPositions[focusedField]}</span></p>
+          <p className="mt-2"><strong>Transcript:</strong> <span className="italic">{transcript}</span></p>
+          
+          <div className="mt-4 bg-yellow-50 p-3 rounded-md border border-yellow-200">
+            <p className="text-sm text-gray-700 font-medium">Voice Commands:</p>
+            <ul className="list-disc pl-5 text-sm text-gray-600 mt-1">
+              <li>"next field" - Move to the next input</li>
+              <li>"previous field" - Move to the previous input</li>
+              <li>"clearfield" - Clear the current field</li>
+              <li>"submit form" - Submit the form</li>
+            </ul>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

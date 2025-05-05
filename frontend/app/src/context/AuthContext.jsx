@@ -11,13 +11,36 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     const token = localStorage.getItem('token');
     if (token) {
-      // In a real app, you would validate the token here
-      // For now, mock the user data that would come from the backend
-      setUser({ 
-        username: 'user',
-        fullName: 'John Doe',
-        email: 'john.doe@example.com'
-      });
+      // Try to get user info from localStorage
+      try {
+        const userInfoString = localStorage.getItem('user_info');
+        if (userInfoString) {
+          const userInfo = JSON.parse(userInfoString);
+          setUser({
+            id: userInfo.id,
+            username: userInfo.username,
+            fullName: userInfo.full_name,
+            email: userInfo.email,
+          });
+        } else {
+          // Fallback if no user_info in localStorage
+          setUser({ 
+            id: 1,
+            username: 'user',
+            fullName: 'John Doe',
+            email: 'john.doe@example.com'
+          });
+        }
+      } catch (error) {
+        console.error('Error parsing user info:', error);
+        // Fallback
+        setUser({ 
+          id: 1,
+          username: 'user',
+          fullName: 'John Doe',
+          email: 'john.doe@example.com'
+        });
+      }
     }
     setLoading(false);
   }, []);
@@ -43,7 +66,6 @@ export function AuthProvider({ children }) {
     // return true;
 
     
-    // Uncomment this for real API call when CORS is fixed
     try {
       const formData = new URLSearchParams();
       formData.append('username', username);
@@ -62,10 +84,11 @@ export function AuthProvider({ children }) {
       const data = await response.json();
       const { access_token, token_type, user_info } = data;
       if (!access_token || !user_info) return false;
-      const token = `${token_type} ${access_token}`;
+      const token = `${access_token}`;
       localStorage.setItem('token', token);
       localStorage.setItem('user_info', JSON.stringify(user_info));
       setUser({
+        id: user_info.id,
         username: user_info.username,
         fullName: user_info.full_name,
         email: user_info.email,
@@ -80,6 +103,7 @@ export function AuthProvider({ children }) {
 
   const logout = () => {
     localStorage.removeItem('token');
+    localStorage.removeItem('user_info');
     setUser(null);
   };
 

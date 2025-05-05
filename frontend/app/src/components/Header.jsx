@@ -44,7 +44,7 @@ function Header() {
                 onClick={toggleFormsDropdown}
                 className={`px-4 py-2 mx-2 rounded-md transition-colors hover:bg-blue-500 flex items-center`}
               >
-                Forms
+                New
                 <svg 
                   className={`ml-1 w-4 h-4 transition-transform ${isFormsOpen ? 'rotate-180' : ''}`} 
                   fill="none" 
