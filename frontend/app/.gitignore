@@ -12,6 +12,8 @@ dist
 dist-ssr
 *.local
 
+# Note: .env files are explicitly NOT ignored in this project
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

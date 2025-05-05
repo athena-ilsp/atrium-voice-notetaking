@@ -5,7 +5,6 @@ __pycache__/
 
 # Virtual environment
 venv/
-.env
 .env.local
 
 # FastAPI logs
@@ -51,7 +50,7 @@ frontend/app/build/
 frontend/app/coverage/
 
 # Environment files
-frontend/app/.env
+# frontend/app/.env
 frontend/app/.env.local
 frontend/app/.env.development
 frontend/app/.env.test
