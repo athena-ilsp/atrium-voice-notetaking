@@ -6,7 +6,8 @@ import jwt
 import requests
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, File, HTTPException, UploadFile
-from fastapi.security import APIKeyHeader, OAuth2PasswordRequestForm #OAuth2PasswordBearer
+from fastapi.security import APIKeyHeader, OAuth2PasswordRequestForm
+from fastapi.middleware.cors import CORSMiddleware
 from passlib.context import CryptContext
 from pydantic import BaseModel
 from sqlalchemy import Column, DateTime, ForeignKey, Integer, String, create_engine
@@ -21,11 +22,8 @@ SERVER_PORT = int(os.getenv("SERVER_PORT", "9500"))
 DATABASE_NAME = os.getenv("DATABASE_NAME", "archeonotes.db")
 POSTGRES_PORT = int(os.getenv("POSTGRES_PORT", "5432"))
 ASR_API_URL = os.getenv("ASR_API_URL", "http://0.0.0.0:18040")
+
 # Database Setup
-#DATABASE_URL = f"sqlite:///./{DATABASE_NAME}"
-# engine = create_engine(DATABASE_URL, connect_args={"check_same_thread": False})
-# SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
-# Base = declarative_base()
 DATABASE_URL = (
     f"postgresql://{os.getenv('POSTGRES_USER', 'archeonotes')}:"
     f"{os.getenv('POSTGRES_PASSWORD', 'secret')}@db:"
@@ -73,7 +71,13 @@ class ContextSheet(Base):
 Base.metadata.create_all(bind=engine)
 
 app = FastAPI()
-
+app.add_middleware(
+     CORSMiddleware,
+     allow_origins=["*"],  # Or specify your frontend URL
+     allow_credentials=True,
+     allow_methods=["*"],
+     allow_headers=["*"],
+ )
 
 ### Utility Functions ###
 def get_db():
@@ -270,7 +274,7 @@ async def transcribe_audio(file: UploadFile = File(...)):
     return {"filename": file.filename, "transcription": transcription}
 
 
-### 📤 Export Context Sheet ###
+### Export Context Sheet ###
 @app.get("/export/{sheet_id}")
 async def export_context_sheet(
     sheet_id: int,
