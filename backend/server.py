@@ -8,14 +8,19 @@ from typing import Optional
 import jwt
 import requests
 from dotenv import load_dotenv
-from fastapi import Depends, FastAPI, File, HTTPException, UploadFile
+from fastapi import Depends, FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.security import APIKeyHeader, OAuth2PasswordRequestForm
+from fastapi.security import APIKeyHeader, OAuth2PasswordRequestForm, OAuth2PasswordBearer
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from passlib.context import CryptContext
 from pydantic import BaseModel
 from sqlalchemy import Column, DateTime, ForeignKey, Integer, String, create_engine
 from sqlalchemy.ext.declarative import declarative_base
-from sqlalchemy.orm import joinedload, relationship, sessionmaker
+from sqlalchemy.orm import joinedload, relationship, sessionmaker, Session
+
+import uuid
+import re
 
 # Load environment variables
 load_dotenv()
@@ -44,7 +49,7 @@ ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 30
 
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
-# oauth2_scheme = OAuth2PasswordBearer(tokenUrl="token")
+#oauth2_scheme = OAuth2PasswordBearer(tokenUrl="token")
 oauth2_scheme = APIKeyHeader(name="Authorization")
 
 
@@ -68,9 +73,8 @@ class ContextSheet(Base):
     context_sheet_type = Column(String)
     recording_filename = Column(String)
     created_by = Column(Integer, ForeignKey("users.id"))
-    created_at = Column(
-        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
-    )
+    created_at = Column(DateTime, default=datetime.utcnow)
+    recording_filename = Column(String, nullable=True)
 
     user = relationship("User")
 
@@ -79,14 +83,19 @@ class ContextSheet(Base):
 Base.metadata.create_all(bind=engine)
 
 app = FastAPI()
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:4000", "http://asimov.athenarc.gr:4000"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=["Content-Type", "Content-Length", "Content-Disposition"],
 )
 
+# Create directories if they don't exist
+os.makedirs("uploads", exist_ok=True)
+os.makedirs("exports", exist_ok=True)
 
 ### Utility Functions ###
 def get_db():
@@ -107,7 +116,9 @@ def verify_password(plain_password, hashed_password):
 
 def create_access_token(data: dict, expires_delta: timedelta = None):
     to_encode = data.copy()
-    expire = datetime.now(timezone.utc) + (expires_delta or timedelta(minutes=15))
+    expire = datetime.now(timezone.utc) + (
+        expires_delta or timedelta(minutes=15)
+    )
     to_encode.update({"exp": expire})
     return jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
 
@@ -120,7 +131,7 @@ def authenticate_user(db, username: str, password: str):
 
 
 def get_current_user(
-    token: str = Depends(oauth2_scheme), db: SessionLocal = Depends(get_db)
+    token: str = Depends(oauth2_scheme), db: Session = Depends(get_db)
 ):
     try:
         payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
@@ -148,7 +159,7 @@ class UserCreate(BaseModel):
 
 
 @app.post("/register")
-async def register(user: UserCreate, db: SessionLocal = Depends(get_db)):
+async def register(user: UserCreate, db: Session = Depends(get_db)):
     existing_user = db.query(User).filter(User.username == user.username).first()
     if existing_user:
         raise HTTPException(status_code=400, detail="Username already taken")
@@ -171,7 +182,7 @@ async def register(user: UserCreate, db: SessionLocal = Depends(get_db)):
 
 @app.post("/token")
 async def login(
-    form_data: OAuth2PasswordRequestForm = Depends(), db: SessionLocal = Depends(get_db)
+    form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)
 ):
     user = authenticate_user(db, form_data.username, form_data.password)
     if not user:
@@ -184,8 +195,9 @@ async def login(
     # Return user info along with the token
     return {
         "access_token": access_token,
-        "token_type": "bearer",
+        "token_type": "Bearer",
         "user_info": {
+            "id": user.id,
             "username": user.username,
             "full_name": user.full_name,
             "email": user.email,
@@ -203,11 +215,25 @@ def generate_safe_filename(extension: str) -> str:
     return f"{safe_uuid}.{extension}"
 
 
+def generate_safe_filename(extension: str) -> str:
+    """Generate a safe filename using UUID, removing any non-alphanumeric characters."""
+    # Generate UUID and remove hyphens
+    safe_uuid = str(uuid.uuid4()).replace('-', '')
+    return f"{safe_uuid}.{extension}"
+
+
+def generate_safe_filename(extension: str) -> str:
+    """Generate a safe filename using UUID, removing any non-alphanumeric characters."""
+    # Generate UUID and remove hyphens
+    safe_uuid = str(uuid.uuid4()).replace('-', '')
+    return f"{safe_uuid}.{extension}"
+
+
 @app.post("/context-sheets/")
 async def create_context_sheet(
     title: str = Form(...),
     description: str = Form(...),
-    context_sheet_type: str = Form(...),
+    context_sheet_type: str = Form(None),
     audio: UploadFile = File(None),
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -235,7 +261,7 @@ async def create_context_sheet(
         title=title,
         description=description,
         created_by=user.id,
-        context_sheet_type=context_sheet_type,
+        context_sheet_type=context_sheet_type or "default",
         recording_filename=recording_filename,
     )
     db.add(new_sheet)
@@ -247,34 +273,66 @@ async def create_context_sheet(
 
 @app.get("/context-sheets/")
 async def get_context_sheets(
-    user: User = Depends(get_current_user), db: SessionLocal = Depends(get_db)
+    user: User = Depends(get_current_user), db: Session = Depends(get_db)
 ):
-    sheets = db.query(ContextSheet).filter(ContextSheet.created_by == user.id).all()
-    return sheets
+    # Get all context sheets
+    sheets = db.query(ContextSheet).all()
+    
+    # Add a can_edit flag to each sheet
+    result = []
+    for sheet in sheets:
+        result.append({
+            "id": sheet.id,
+            "title": sheet.title,
+            "description": sheet.description,
+            "context_sheet_type": sheet.context_sheet_type,
+            "recording_filename": sheet.recording_filename,
+            "created_by": sheet.created_by,
+            "created_at": sheet.created_at,
+            "can_edit": sheet.created_by == user.id
+        })
+    
+    return result
 
 
 @app.get("/context-sheets/{sheet_id}")
 async def get_context_sheet(
     sheet_id: int,
     user: User = Depends(get_current_user),
-    db: SessionLocal = Depends(get_db),
+    db: Session = Depends(get_db),
 ):
+    # First try to find the sheet by ID and user ID (owned sheets)
     sheet = (
         db.query(ContextSheet)
         .options(joinedload(ContextSheet.user))
-        .filter(ContextSheet.id == sheet_id, ContextSheet.created_by == user.id)
+        .filter(ContextSheet.id == sheet_id)
         .first()
     )
+    
     if not sheet:
         raise HTTPException(status_code=404, detail="Context Sheet not found")
-    return sheet
+        
+    # Determine if the user can edit this sheet
+    can_edit = sheet.created_by == user.id
+    
+    # Return the sheet with an extra field indicating edit permission
+    return {
+        "id": sheet.id,
+        "title": sheet.title,
+        "description": sheet.description,
+        "context_sheet_type": sheet.context_sheet_type,
+        "recording_filename": sheet.recording_filename,
+        "created_by": sheet.created_by,
+        "created_at": sheet.created_at,
+        "can_edit": can_edit
+    }
 
 
 @app.delete("/context-sheets/{sheet_id}")
 async def delete_context_sheet(
     sheet_id: int,
     user: User = Depends(get_current_user),
-    db: SessionLocal = Depends(get_db),
+    db: Session = Depends(get_db),
 ):
     sheet = (
         db.query(ContextSheet)
@@ -288,6 +346,64 @@ async def delete_context_sheet(
     db.delete(sheet)
     db.commit()
     return {"msg": "Context sheet deleted"}
+
+
+@app.put("/context-sheets/{sheet_id}")
+async def update_context_sheet(
+    sheet_id: int,
+    title: str = Form(...),
+    description: str = Form(...),
+    context_sheet_type: str = Form(None),
+    audio: UploadFile = File(None),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    # Check if the sheet exists and belongs to the user
+    sheet = (
+        db.query(ContextSheet)
+        .filter(ContextSheet.id == sheet_id, ContextSheet.created_by == user.id)
+        .first()
+    )
+    if not sheet:
+        raise HTTPException(status_code=404, detail="Context Sheet not found")
+        
+    # Handle audio file if provided
+    if audio:
+        # Delete old audio file if exists
+        if sheet.recording_filename:
+            old_file_path = os.path.join("uploads", sheet.recording_filename)
+            if os.path.exists(old_file_path):
+                os.remove(old_file_path)
+        
+        # Save new audio file
+        file_extension = (
+            audio.filename.split(".")[-1] if "." in audio.filename else "webm"
+        )
+        # Sanitize the extension to be safe
+        safe_extension = re.sub(r"[^a-zA-Z0-9]", "", file_extension)
+        recording_filename = generate_safe_filename(safe_extension)
+
+        # Create uploads directory if it doesn't exist
+        os.makedirs("uploads", exist_ok=True)
+
+        # Save the file
+        file_path = os.path.join("uploads", recording_filename)
+        with open(file_path, "wb") as buffer:
+            shutil.copyfileobj(audio.file, buffer)
+            
+        sheet.recording_filename = recording_filename
+    
+    # Update other fields
+    sheet.title = title
+    sheet.description = description
+    if context_sheet_type:
+        sheet.context_sheet_type = context_sheet_type
+    
+    # Save changes
+    db.commit()
+    db.refresh(sheet)
+    
+    return {"msg": "Context sheet updated", "id": sheet.id}
 
 
 @app.post("/transcribe/")
@@ -322,7 +438,7 @@ async def transcribe_audio(file: UploadFile = File(...)):
 async def export_context_sheet(
     sheet_id: int,
     user: User = Depends(get_current_user),
-    db: SessionLocal = Depends(get_db),
+    db: Session = Depends(get_db),
 ):
     sheet = (
         db.query(ContextSheet)
@@ -341,6 +457,56 @@ async def export_context_sheet(
         )
 
     return {"export_path": file_path, "msg": "Context sheet exported successfully"}
+
+
+### Recording File Serving ###
+# DO NOT mount the uploads directory directly to avoid security issues
+# app.mount("/uploads", StaticFiles(directory="uploads"), name="uploads")
+
+@app.get("/recordings/{filename}")
+async def get_recording(
+    filename: str,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    # Verify that the file exists
+    file_path = os.path.join("uploads", filename)
+    if not os.path.exists(file_path):
+        raise HTTPException(status_code=404, detail="Recording not found")
+    
+    # Find the context sheet that uses this recording
+    sheet = db.query(ContextSheet).filter(ContextSheet.recording_filename == filename).first()
+    if not sheet:
+        raise HTTPException(status_code=404, detail="Recording not associated with any context sheet")
+    
+    # Check if the user is the creator of the context sheet
+    if sheet.created_by != user.id:
+        raise HTTPException(status_code=403, detail="You don't have permission to access this recording")
+    
+    # Determine the media type based on file extension
+    media_type = "audio/webm"  # Default
+    if filename.endswith(".mp3"):
+        media_type = "audio/mpeg"
+    elif filename.endswith(".wav"):
+        media_type = "audio/wav"
+    elif filename.endswith(".ogg"):
+        media_type = "audio/ogg"
+    
+    # Return the file with appropriate headers for CORS
+    headers = {
+        "Access-Control-Allow-Origin": "*",
+        "Access-Control-Allow-Methods": "GET, OPTIONS",
+        "Access-Control-Allow-Headers": "Content-Type, Authorization",
+        "Cache-Control": "public, max-age=3600",
+    }
+    
+    # Allow access only for the creator
+    return FileResponse(
+        file_path, 
+        media_type=media_type,
+        filename=filename,
+        headers=headers
+    )
 
 
 if __name__ == "__main__":
