@@ -1,5 +1,7 @@
 import os
+import re
 import shutil
+import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
@@ -79,7 +81,7 @@ Base.metadata.create_all(bind=engine)
 app = FastAPI()
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # Or specify your frontend URL
+    allow_origins=["http://localhost:4000", "http://asimov.athenarc.gr:4000"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -191,29 +193,55 @@ async def login(
     }
 
 
-### 📜 Context Sheet Endpoints ###
-class ContextSheetCreate(BaseModel):
-    title: str
-    description: str
-    context_sheet_type: str
-    recording_filename: Optional[str] = None
+### Context Sheet Endpoints ###
+
+
+def generate_safe_filename(extension: str) -> str:
+    """Generate a safe filename using UUID, removing any non-alphanumeric characters."""
+    # Generate UUID and remove hyphens
+    safe_uuid = str(uuid.uuid4()).replace("-", "")
+    return f"{safe_uuid}.{extension}"
 
 
 @app.post("/context-sheets/")
 async def create_context_sheet(
-    sheet: ContextSheetCreate,
+    title: str = Form(...),
+    description: str = Form(...),
+    context_sheet_type: str = Form(...),
+    audio: UploadFile = File(None),
     user: User = Depends(get_current_user),
-    db: SessionLocal = Depends(get_db),
+    db: Session = Depends(get_db),
 ):
+    # Generate unique filename if audio is present
+    recording_filename = None
+    if audio:
+        file_extension = (
+            audio.filename.split(".")[-1] if "." in audio.filename else "webm"
+        )
+        # Sanitize the extension to be safe
+        safe_extension = re.sub(r"[^a-zA-Z0-9]", "", file_extension)
+        recording_filename = generate_safe_filename(safe_extension)
+
+        # Create uploads directory if it doesn't exist
+        os.makedirs("uploads", exist_ok=True)
+
+        # Save the file
+        file_path = os.path.join("uploads", recording_filename)
+        with open(file_path, "wb") as buffer:
+            shutil.copyfileobj(audio.file, buffer)
+
+    # Create and save the context sheet with audio filename in a single call
     new_sheet = ContextSheet(
-        title=sheet.title,
-        context_sheet_type=sheet.context_sheet_type,
-        description=sheet.description,
+        title=title,
+        description=description,
         created_by=user.id,
-        recording_filename=sheet.recording_filename,
+        context_sheet_type=context_sheet_type,
+        recording_filename=recording_filename,
     )
     db.add(new_sheet)
     db.commit()
+    db.refresh(new_sheet)
+
     return {"msg": "Context sheet created", "id": new_sheet.id}
 
 
