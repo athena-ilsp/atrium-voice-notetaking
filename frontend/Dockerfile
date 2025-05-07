@@ -6,13 +6,13 @@ ENV PORT=${PORT}
 # Set working directory
 WORKDIR /app
 
-# Copy package.json and install dependencies
+# Copy package files
 COPY app/package.json ./
 #COPY app/package-lock.json ./
 RUN npm install
 
-# Copy the rest of the frontend app
-COPY app .
+# Copy the rest of the frontend app (node_modules is excluded via .dockerignore)
+COPY app/ ./
 
 # Expose the default Vite dev server port
 EXPOSE ${PORT}
