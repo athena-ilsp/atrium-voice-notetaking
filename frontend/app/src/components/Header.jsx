@@ -77,7 +77,7 @@ function Header() {
                     }
                     onClick={() => setIsFormsOpen(false)}
                   >
-                    Sceleton sheet
+                    Skeleton sheet
                   </NavLinkWithWarning>
                 </div>
               )}

@@ -1,4 +1,4 @@
-FROM node:18
+FROM node:22
 
 ARG PORT=3050
 ENV PORT=${PORT}
@@ -8,7 +8,7 @@ WORKDIR /app
 
 # Copy package.json and install dependencies
 COPY app/package.json ./
-COPY app/package-lock.json ./
+#COPY app/package-lock.json ./
 RUN npm install
 
 # Copy the rest of the frontend app

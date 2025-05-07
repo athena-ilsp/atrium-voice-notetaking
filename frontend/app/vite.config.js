@@ -8,5 +8,6 @@ export default defineConfig({
     port: 4000, // Change this to your desired port
     open: true, // Automatically open the browser
     host: true, // Listen on all addresses
+    allowedHosts: ['asimov.athenarc.gr'],
   },
 })

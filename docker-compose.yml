@@ -41,5 +41,18 @@ services:
     depends_on:
       - backend
 
+  nginx:
+    image: nginx:latest
+    container_name: archeonotes_nginx
+    ports:
+      - "8090:80"
+      - "8443:443"
+    volumes:
+      - ./nginx/conf.d:/etc/nginx/conf.d
+      - ./certs:/etc/ssl/certs
+      - ./certs:/etc/ssl/private
+    depends_on:
+      - frontend
+      - backend
 volumes:
   postgres_data:

@@ -81,9 +81,19 @@ Base.metadata.create_all(bind=engine)
 
 app = FastAPI()
 
+frontend_origins = [
+    "http://localhost:4000",
+    "http://127.0.0.1:4000",
+    "http://asimov.athenarc.gr:4000",
+    "http://asimov.athenarc.gr",
+    "http://asimov.athenarc.gr:3050",
+    "http://localhost:3050",
+    "http://127.0.0.1:3050",
+]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:4000", "http://asimov.athenarc.gr:4000"],
+    allow_origins=frontend_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
