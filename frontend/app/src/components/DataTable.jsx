@@ -11,7 +11,7 @@ import {
 export default function DataTable({ data, columns, onRowClick }) {
   const [sorting, setSorting] = useState([]);
   const [globalFilter, setGlobalFilter] = useState('');
-  
+
   const table = useReactTable({
     data,
     columns,
@@ -46,15 +46,39 @@ export default function DataTable({ data, columns, onRowClick }) {
       </div>
 
       {/* Table */}
+      <div className="mobile-sort flex flex-col gap-2 sm:hidden mb-4">
+        {table.getHeaderGroups().map((headerGroup) => (
+          <div className="sort-wrapper flex flex-col gap-1" key={headerGroup.id}>
+            {headerGroup.headers.map((header) => (
+              <button
+                key={header.id}
+                type="button"
+                className="flex items-center justify-between px-3 py-2 text-xs bg-gray-100 rounded hover:bg-blue-100 transition"
+                onClick={header.column.getToggleSortingHandler()}
+              >
+                <span>{flexRender(header.column.columnDef.header, header.getContext())}</span>
+                <span>
+                  {header.column.getIsSorted() === 'asc'
+                    ? '🔼'
+                    : header.column.getIsSorted() === 'desc'
+                      ? '🔽'
+                      : ''}
+                </span>
+              </button>
+            ))}
+          </div>
+        ))}
+      </div>
+
       <div className="overflow-x-auto overflow-y-hidden rounded-lg border border-gray-200 shadow-md">
         <table className="w-full border-collapse bg-white text-left text-sm text-gray-500">
           <thead className="bg-gray-50">
             {table.getHeaderGroups().map((headerGroup) => (
               <tr key={headerGroup.id}>
                 {headerGroup.headers.map((header) => (
-                  <th 
-                    key={header.id} 
-                    scope="col" 
+                  <th
+                    key={header.id}
+                    scope="col"
                     className="px-6 py-4 font-medium text-gray-900"
                     onClick={header.column.getToggleSortingHandler()}
                   >
@@ -65,8 +89,8 @@ export default function DataTable({ data, columns, onRowClick }) {
                       )}
                       {/* Sort Direction Indicator */}
                       <span>
-                        {header.column.getIsSorted() === 'asc' ? ' 🔼' : 
-                         header.column.getIsSorted() === 'desc' ? ' 🔽' : ''}
+                        {header.column.getIsSorted() === 'asc' ? ' 🔼' :
+                          header.column.getIsSorted() === 'desc' ? ' 🔽' : ''}
                       </span>
                     </div>
                   </th>
@@ -77,8 +101,8 @@ export default function DataTable({ data, columns, onRowClick }) {
           <tbody className="divide-y divide-gray-100 border-t border-gray-100">
             {table.getRowModel().rows.length ? (
               table.getRowModel().rows.map((row) => (
-                <tr 
-                  key={row.id} 
+                <tr
+                  key={row.id}
                   className="hover:bg-blue-100 active:bg-blue-200 cursor-pointer transition-colors duration-150 text-gray-700"
                   onClick={() => {
                     console.log('Row clicked:', row.original);
@@ -134,44 +158,40 @@ export default function DataTable({ data, columns, onRowClick }) {
           <button
             onClick={() => table.setPageIndex(0)}
             disabled={!table.getCanPreviousPage()}
-            className={`px-3 py-1 rounded-md text-sm ${
-              !table.getCanPreviousPage()
+            className={`px-3 py-1 rounded-md text-sm ${!table.getCanPreviousPage()
                 ? 'bg-gray-200 text-gray-500 cursor-not-allowed'
                 : 'bg-blue-500 text-white hover:bg-blue-600'
-            }`}
+              }`}
           >
             {'<<'}
           </button>
           <button
             onClick={() => table.previousPage()}
             disabled={!table.getCanPreviousPage()}
-            className={`px-3 py-1 rounded-md text-sm ${
-              !table.getCanPreviousPage()
+            className={`px-3 py-1 rounded-md text-sm ${!table.getCanPreviousPage()
                 ? 'bg-gray-200 text-gray-500 cursor-not-allowed'
                 : 'bg-blue-500 text-white hover:bg-blue-600'
-            }`}
+              }`}
           >
             {'<'}
           </button>
           <button
             onClick={() => table.nextPage()}
             disabled={!table.getCanNextPage()}
-            className={`px-3 py-1 rounded-md text-sm ${
-              !table.getCanNextPage()
+            className={`px-3 py-1 rounded-md text-sm ${!table.getCanNextPage()
                 ? 'bg-gray-200 text-gray-500 cursor-not-allowed'
                 : 'bg-blue-500 text-white hover:bg-blue-600'
-            }`}
+              }`}
           >
             {'>'}
           </button>
           <button
             onClick={() => table.setPageIndex(table.getPageCount() - 1)}
             disabled={!table.getCanNextPage()}
-            className={`px-3 py-1 rounded-md text-sm ${
-              !table.getCanNextPage()
+            className={`px-3 py-1 rounded-md text-sm ${!table.getCanNextPage()
                 ? 'bg-gray-200 text-gray-500 cursor-not-allowed'
                 : 'bg-blue-500 text-white hover:bg-blue-600'
-            }`}
+              }`}
           >
             {'>>'}
           </button>
