@@ -46,7 +46,7 @@ export default function DataTable({ data, columns, onRowClick }) {
       </div>
 
       {/* Table */}
-      <div className="overflow-x-auto rounded-lg border border-gray-200 shadow-md">
+      <div className="overflow-x-auto overflow-y-hidden rounded-lg border border-gray-200 shadow-md">
         <table className="w-full border-collapse bg-white text-left text-sm text-gray-500">
           <thead className="bg-gray-50">
             {table.getHeaderGroups().map((headerGroup) => (
