@@ -79,14 +79,14 @@ export default function DataTable({ data, columns, onRowClick }) {
               table.getRowModel().rows.map((row) => (
                 <tr 
                   key={row.id} 
-                  className="hover:bg-blue-100 active:bg-blue-200 cursor-pointer transition-colors duration-150 text-blue-700"
+                  className="hover:bg-blue-100 active:bg-blue-200 cursor-pointer transition-colors duration-150 text-gray-700"
                   onClick={() => {
                     console.log('Row clicked:', row.original);
                     if (onRowClick) onRowClick(row.original);
                   }}
                 >
                   {row.getVisibleCells().map((cell) => (
-                    <td key={cell.id} className="px-6 py-4">
+                    <td key={cell.id} className="px-6 py-4" data-label={cell.column.columnDef.header}>
                       {flexRender(
                         cell.column.columnDef.cell,
                         cell.getContext()

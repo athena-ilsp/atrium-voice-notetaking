@@ -87,7 +87,7 @@ export default function FormSubmissionsTable() {
           }
           
           return (
-            <div className="relative group">
+            <div className="relative group inline-flex">
               <span className={`${canEdit ? 'bg-purple-100 text-purple-800' : 'bg-gray-100 text-gray-600'} text-xs font-medium px-2.5 py-0.5 rounded-full flex items-center`}>
                 <Volume2 className="h-3 w-3 mr-1" /> 
                 {canEdit ? 'Playable' : 'Restricted'}
@@ -106,17 +106,17 @@ export default function FormSubmissionsTable() {
         accessorKey: 'can_edit',
         header: 'Access',
         cell: (info) => (
-          <div className="flex items-center">
-            {info.getValue() ? (
-              <span className="bg-green-100 text-green-800 text-xs font-medium px-2.5 py-0.5 rounded-full flex items-center">
+          
+            info.getValue() ? (
+              <span className="bg-green-100 text-green-800 text-xs font-medium px-2.5 py-0.5 rounded-full  items-center inline-flex">
                 <Edit className="h-3 w-3 mr-1" /> Edit
               </span>
             ) : (
-              <span className="bg-gray-100 text-gray-800 text-xs font-medium px-2.5 py-0.5 rounded-full flex items-center">
+              <span className="bg-gray-100 text-gray-800 text-xs font-medium px-2.5 py-0.5 rounded-full  items-center inline-flex">
                 <Eye className="h-3 w-3 mr-1" /> View
               </span>
-            )}
-          </div>
+            )
+          
         ),
         size: 100,
       },
