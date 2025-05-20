@@ -27,7 +27,7 @@ export default function DataTable({ data, columns, onRowClick }) {
     getFilteredRowModel: getFilteredRowModel(),
     initialState: {
       pagination: {
-        pageSize: 5,
+        pageSize: 10,
       },
     },
   });
