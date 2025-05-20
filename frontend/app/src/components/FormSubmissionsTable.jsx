@@ -15,7 +15,7 @@ export default function FormSubmissionsTable() {
       setError(null);
       try {
         const token = localStorage.getItem('token');
-        const apiBase = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:4000').trim();
+        const apiBase = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:9500').trim();
         const response = await fetch(`${apiBase}/context-sheets/`, {
           headers: {
             'Authorization': token,
@@ -41,14 +41,14 @@ export default function FormSubmissionsTable() {
 
   const columns = useMemo(
     () => [
-      {
-        accessorKey: 'id',
-        header: 'ID',
-        size: 60,
-      },
+      // {
+      //   accessorKey: 'id',
+      //   header: 'ID',
+      //   size: 60,
+      // },
       {
         accessorKey: 'title',
-        header: 'Title',
+        header: 'Ctx Number',
         size: 200,
       },
       {

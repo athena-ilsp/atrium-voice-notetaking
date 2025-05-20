@@ -71,7 +71,7 @@ function App() {
                   ? (wakeLockActive ? 'Screen will stay on' : 'Screen may sleep')
                   : 'Wake Lock not supported'}
               </div>
-              <main className="pt-20 pb-8">
+              <main className="pt-10 pb-8">
                 <Routes>
                   <Route path="/login" element={<LoginPage />} />
                   <Route path="/register" element={<RegisterPage />} />

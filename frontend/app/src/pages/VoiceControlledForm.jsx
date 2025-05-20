@@ -206,36 +206,46 @@ export default function VoiceControlledForm() {
     try {
       let body;
       let headers = { 'Authorization': token };
-      if (audioURL) {
-        // Stop recording if it's still active
+      body = new FormData();
+      body.append('title', formData.title);
+      body.append('description', formData.description);
+      // TODO: if isRecording first to get the audio blob
+      // then stop the recording, this populates the audio url
+      // and then send everything as multipart/form-data
+      //if (audioURL) {   
+        let audioBlob = null;
+        // Stop recording if it's still active 
         if (isRecording) {
-          const audioBlob = await stopRecording();
+          audioBlob = await stopRecording();
           setIsRecording(false);
           if (!audioBlob) {
             throw new Error('Failed to get audio recording');
           }
           // Send as multipart/form-data
-          body = new FormData();
-          body.append('title', formData.title);
-          body.append('description', formData.description);
-          body.append('audio', audioBlob, 'recording.webm');
+          // body = new FormData();
+          // body.append('title', formData.title);
+          // body.append('description', formData.description);
+          //body.append('audio', audioBlob, 'recording.webm');
         } else {
           // If not recording but we have audioURL, try to get the existing blob
-          const audioBlob = getAudioBlob();
-          if (!audioBlob) {
-            throw new Error('No audio recording available');
-          }
-          body = new FormData();
-          body.append('title', formData.title);
-          body.append('description', formData.description);
+          audioBlob = getAudioBlob();
+          // if (!audioBlob) {
+          //   throw new Error('No audio recording available');
+          // }
+          // body = new FormData();
+          // body.append('title', formData.title);
+          // body.append('description', formData.description);
+          //body.append('audio', audioBlob, 'recording.webm');
+        }
+        if (audioBlob) {
           body.append('audio', audioBlob, 'recording.webm');
         }
-      } else {
+      //} else {
         // Send as form-data without audio
-        body = new FormData();
-        body.append('title', formData.title);
-        body.append('description', formData.description);
-      }
+        // body = new FormData();
+        // body.append('title', formData.title);
+        // body.append('description', formData.description);
+      //}
       
       // Set the endpoint and method based on edit mode
       const endpoint = isEditMode 
@@ -562,7 +572,7 @@ export default function VoiceControlledForm() {
               controlsList="nodownload"
               onError={(e) => {
                 console.error("Audio playback error:", e);
-                setSubmitError("Failed to load the audio recording. Please try refreshing the page.");
+                // setSubmitError("Failed to load the audio recording. Please try refreshing the page.");
               }}
             />
           ) : (
