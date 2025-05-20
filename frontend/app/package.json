@@ -10,6 +10,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@headlessui/react": "^2.2.4",
     "@tanstack/react-table": "^8.21.2",
     "axios": "^1.8.3",
     "lucide-react": "^0.507.0",
