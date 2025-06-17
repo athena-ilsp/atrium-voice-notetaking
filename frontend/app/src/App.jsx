@@ -1,7 +1,7 @@
 // test
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import Header from './components/Header';
-//import FormPage from './pages/FormPage';
+import Footer from './components/Footer';
 import AboutPage from './pages/AboutPage';
 import VoiceControlledForm from './pages/VoiceControlledForm';
 import FormSubmissionsTable from './components/FormSubmissionsTable';
@@ -12,6 +12,7 @@ import { FormProvider } from './context/FormContext';
 import { AuthProvider } from './context/AuthContext';
 import { UnsavedChangesProvider } from './components/NavLinkWithWarning';
 import useAppWakeLock from './hooks/useAppWakeLock';
+import TermsOfUse from './components/Termsofuse';
 import './App.css';
 
 function HomePage() {
@@ -23,35 +24,26 @@ function HomePage() {
         <FormSubmissionsTable />
       </div>
       
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-10">
+      {/*<div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-10">
         <div className="bg-white p-6 rounded-lg shadow-md">
           <h2 className="text-xl font-semibold mb-4">About</h2>
           <p className="text-gray-600">
             Some desctiption.
           </p>
-          {/* <div className="mt-4 flex justify-center">
-            <a href="https://react.dev" target="_blank" className="flex items-center justify-center p-4 bg-gray-100 rounded-lg hover:bg-gray-200 w-24 h-24">
-              <img src="/src/assets/react.svg" className="h-16" alt="React logo" />
-            </a>
-          </div> */}
+        
         </div>
         
         <div className="bg-white p-6 rounded-lg shadow-md">
           <h2 className="text-xl font-semibold mb-4">Features</h2>
-          <ul className="list-disc pl-5 space-y-2 text-gray-600 text-left">
-            {/* <li>Multi-page navigation with React Router</li>
-            <li>Responsive design with Tailwind CSS</li> */}
+          <ul className="list-disc pl-5 space-y-2 text-gray-600 text-left">       
             <li>Voice-controlled form input</li>
             <li>Data tables with sorting, filtering, and pagination</li>
             <li>Form submission tracking</li>
           </ul>
-          {/* <div className="mt-4 flex justify-center">
-            <a href="https://vite.dev" target="_blank" className="flex items-center justify-center p-4 bg-gray-100 rounded-lg hover:bg-gray-200 w-24 h-24">
-              <img src="/vite.svg" className="h-16" alt="Vite logo" />
-            </a>
-          </div> */}
+          
         </div>
-      </div>
+      </div>*/}
+
     </div>
   );
 }
@@ -63,15 +55,19 @@ function App() {
       <AuthProvider>
         <FormProvider>
           <UnsavedChangesProvider>
-            <div className="min-h-screen bg-gray-50">
+            <div className="flex flex-col min-h-screen bg-gray-50">
+              {/* Header */}
               <Header />
-              {/* Wake Lock Status */}
+
+              {/* Wake Lock Status (fixed overlay) */}
               <div className="fixed bottom-0 right-0 m-2 z-50 text-xs text-gray-600 bg-white bg-opacity-80 px-2 py-1 rounded shadow">
                 {wakeLockSupported
                   ? (wakeLockActive ? 'Screen will stay on' : 'Screen may sleep')
                   : 'Wake Lock not supported'}
               </div>
-              <main className="pt-10 pb-8">
+
+              {/* Main content area (grows to fill available space) */}
+              <main className="flex-grow pt-10 pb-8">
                 <Routes>
                   <Route path="/login" element={<LoginPage />} />
                   <Route path="/register" element={<RegisterPage />} />
@@ -82,6 +78,8 @@ function App() {
                       <HomePage />
                     </ProtectedRoute>
                   } />
+
+                  <Route path="/terms" element={<TermsOfUse/>}/>
                   
                   {/* <Route path="/form" element={
                     <ProtectedRoute>
@@ -101,12 +99,14 @@ function App() {
                     </ProtectedRoute>
                   } />
                 </Routes>
-              </main>
-            </div>
-          </UnsavedChangesProvider>
-        </FormProvider>
-      </AuthProvider>
-    </Router>
+          </main>
+            <Footer/>
+        </div>
+      </UnsavedChangesProvider>
+    </FormProvider>
+  </AuthProvider>
+</Router>
+
   );
 }
 

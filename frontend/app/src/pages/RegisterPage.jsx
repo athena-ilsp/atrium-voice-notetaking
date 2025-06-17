@@ -126,7 +126,9 @@ function RegisterPage() {
               required
             />
           </div>
-          
+           <div>
+             <p className="font-semibold text-sm mb-2"><span> By creating an account, you acknowledge that you have read and agree to the </span> <Link to="/terms">Terms of Use</Link>.</p>
+          </div>
           <div className="flex items-center justify-between">
             <button
               type="submit"
