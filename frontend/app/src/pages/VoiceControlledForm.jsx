@@ -13,13 +13,14 @@ import { Mic } from 'lucide-react';
 import { useBlocker } from '../hooks/useBlocker';
 import { Loader } from 'lucide-react';  // Import Loader icon
 import { Switch } from '@headlessui/react';
+import ExportCsvButton from '../hooks/ExportCsvButton';
 
 export default function VoiceControlledForm() {
-  const [formData, setFormData] = useState({ title: '', description: '' });
-  const [initialFormData, setInitialFormData] = useState({ title: '', description: '' });
+  const [formData, setFormData] = useState({ title: '', description: '',interpretation:'' });
+  const [initialFormData, setInitialFormData] = useState({ title: '', description: '',interpretation:'' });
   const [focusedField, setFocusedField] = useState('title');
   const [browserSupported, setBrowserSupported] = useState(true);
-  const [cursorPositions, setCursorPositions] = useState({ title: 0, description: 0 });
+  const [cursorPositions, setCursorPositions] = useState({ title: 0, description: 0,interpretation:0 });
   const [submitted, setSubmitted] = useState(false);
   const [formModified, setFormModified] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
@@ -42,7 +43,7 @@ export default function VoiceControlledForm() {
     canEdit && // Only consider changes if the user can edit
     formModified && // Form has been modified
     !submitted && // Not already submitted
-    (formData.title !== initialFormData.title || formData.description !== initialFormData.description); // Actual change from initial state
+    (formData.title !== initialFormData.title || formData.description !== initialFormData.description || formData.interpretation !== initialFormData.interpretation); // Actual change from initial state
 
   // Register with the UnsavedChangesProvider (for NavLinkWithWarning)
   useRegisterUnsavedChanges('voice-form', hasUnsavedChanges);
@@ -84,13 +85,14 @@ export default function VoiceControlledForm() {
 
           const data = await response.json();
           console.log('Fetched form data:', data);
-
+         
           // Use the can_edit flag from the API response
           setCanEdit(data.can_edit);
 
           const loadedFormData = {
             title: data.title || '',
             description: data.description || '',
+            interpretation:data.interpretation || ''
           };
 
           // Set both current and initial form data
@@ -102,7 +104,6 @@ export default function VoiceControlledForm() {
             // Create a URL that includes the token - this will be used for a custom fetch
             const recordingFilename = data.recording_filename;
             setExistingRecordingUrl(`${apiBase}/recordings/${recordingFilename}`);
-
             // Only try to preload the audio if user can edit (is the creator)
             if (data.can_edit) {
               // Try to preload the audio with authorization headers
@@ -123,10 +124,12 @@ export default function VoiceControlledForm() {
                     throw new Error(`Failed to fetch audio: ${audioResponse.status}`);
                   }
 
+    
                   // Create an object URL from the audio blob
                   const audioBlob = await audioResponse.blob();
                   const audioObjectUrl = URL.createObjectURL(audioBlob);
                   setExistingRecordingUrl(audioObjectUrl);
+                  
                 } catch (audioErr) {
                   console.error('Error fetching audio:', audioErr);
                   setSubmitError('Failed to load the existing recording.');
@@ -158,6 +161,7 @@ export default function VoiceControlledForm() {
   const fieldRefs = {
     title: useRef(null),
     description: useRef(null),
+    interpretation:useRef(null)
   };
 
   // Create an object for speech recognition with separate callback references
@@ -210,6 +214,7 @@ export default function VoiceControlledForm() {
       body = new FormData();
       body.append('title', formData.title);
       body.append('description', formData.description);
+      body.append('interpretation', formData.interpretation);
       // TODO: if isRecording first to get the audio blob
       // then stop the recording, this populates the audio url
       // and then send everything as multipart/form-data
@@ -272,8 +277,8 @@ export default function VoiceControlledForm() {
           navigate('/');
         } else {
           // Clear the form for a new entry
-          setFormData({ title: '', description: '' });
-          setCursorPositions({ title: 0, description: 0 });
+          setFormData({ title: '', description: '' ,interpretation:''});
+          setCursorPositions({ title: 0, description: 0 ,interpretation:0 });
           setSubmitted(false);
         }
       }, 3000);
@@ -291,6 +296,7 @@ export default function VoiceControlledForm() {
     const hasChanged =
       updatedFormData.title !== initialFormData.title ||
       updatedFormData.description !== initialFormData.description;
+      updatedFormData.interpretation !== initialFormData.interpretation;
 
     setFormModified(hasChanged);
   }, [formData, initialFormData]);
@@ -513,7 +519,9 @@ export default function VoiceControlledForm() {
             </Switch>
             <span className="ml-2 text-xs text-gray-500">{recordingEnabled ? 'On' : 'Off'}</span> 
           </div>
-
+          <div className="mb-2 text-end">
+           <ExportCsvButton sheetId={id} />
+          </div>
 
         </>
       )}
@@ -573,6 +581,33 @@ export default function VoiceControlledForm() {
           />
         </div>
 
+        <div className="mb-4">
+          <label
+            htmlFor="interpretation"
+            className={`block text-gray-700 mb-2 ${focusedField === 'interpretation' ? 'font-bold text-blue-600' : ''}`}
+          >
+            Interpretation
+          </label>
+          <textarea
+            id="interpretation"
+            ref={fieldRefs.interpretation}
+            value={formData.interpretation}
+            onChange={(e) => handleInputChange(e, 'interpretation')}
+            onFocus={() => setFocusedField('interpretation')}
+            onSelect={(e) => handleCursorPosition(e, 'interpretation')}
+            onKeyUp={(e) => handleCursorPosition(e, 'interpretation')}
+            onMouseUp={(e) => handleCursorPosition(e, 'interpretation')}
+            onClick={(e) => handleCursorPosition(e, 'interpretation')}
+            disabled={isEditMode && !canEdit} // Disable if in view-only mode
+            rows={6}
+            className={`w-full px-3 py-2 border ${focusedField === 'interpretation'
+                ? 'border-blue-500 ring-2 ring-blue-200'
+                : 'border-gray-300'
+              } rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 ${isEditMode && !canEdit ? 'bg-gray-100' : ''
+              }`}
+          />
+        </div>
+
         <button
           type="submit"
           disabled={isEditMode && !canEdit} // Disable if in view-only mode
@@ -603,16 +638,26 @@ export default function VoiceControlledForm() {
               : "This context sheet has an audio recording attached, but only the creator can play it."}
           </p>
           {canEdit ? (
+            <>
             <audio
               controls
               src={existingRecordingUrl}
               className="w-full"
-              controlsList="nodownload"
+              
               onError={(e) => {
                 console.error("Audio playback error:", e);
                 // setSubmitError("Failed to load the audio recording. Please try refreshing the page.");
               }}
             />
+            
+            <a href={existingRecordingUrl}                
+              download
+             className="mt-2 bg-gray-100 border border-gray-300 text-black px-3 py-1 rounded text-sm shadow-sm hover:bg-gray-200 inline-flex items-center gap-1"
+            >
+              ⬇️ Download Audio
+
+            </a>
+            </>
           ) : (
             <div className="bg-gray-200 p-3 rounded text-center text-gray-600">
               Audio playback restricted to the creator

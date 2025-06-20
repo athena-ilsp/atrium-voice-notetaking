@@ -71,6 +71,7 @@ class ContextSheet(Base):
     title = Column(String, index=True)
     description = Column(String)
     context_sheet_type = Column(String)
+    interpretation = Column(String) 
     recording_filename = Column(String)
     created_by = Column(Integer, ForeignKey("users.id"))
     created_at = Column(DateTime, default=datetime.utcnow)
@@ -244,6 +245,7 @@ async def create_context_sheet(
     title: str = Form(...),
     description: str = Form(...),
     context_sheet_type: str = Form(None),
+    interpretation: str = Form(...),
     audio: UploadFile = File(None),
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -270,6 +272,7 @@ async def create_context_sheet(
     new_sheet = ContextSheet(
         title=title,
         description=description,
+        interpretation=interpretation,
         created_by=user.id,
         context_sheet_type=context_sheet_type or "default",
         recording_filename=recording_filename,
@@ -294,8 +297,9 @@ async def get_context_sheets(
         result.append({
             "id": sheet.id,
             "title": sheet.title,
-            "description": sheet.description,
+            "description": sheet.description,            
             "context_sheet_type": sheet.context_sheet_type,
+            "interpretation":sheet.interpretation,
             "recording_filename": sheet.recording_filename,
             "created_by": sheet.created_by,
             "created_at": sheet.created_at,
@@ -331,6 +335,7 @@ async def get_context_sheet(
         "title": sheet.title,
         "description": sheet.description,
         "context_sheet_type": sheet.context_sheet_type,
+        "interpretation":sheet.interpretation,
         "recording_filename": sheet.recording_filename,
         "created_by": sheet.created_by,
         "created_at": sheet.created_at,
@@ -364,6 +369,7 @@ async def update_context_sheet(
     title: str = Form(...),
     description: str = Form(...),
     context_sheet_type: str = Form(None),
+    interpretation: str = Form(...),
     audio: UploadFile = File(None),
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
