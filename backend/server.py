@@ -3,16 +3,14 @@ import re
 import shutil
 import uuid
 from datetime import datetime, timedelta, timezone
-from typing import Optional
 
 import jwt
 import requests
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.security import APIKeyHeader, OAuth2PasswordRequestForm, OAuth2PasswordBearer
+from fastapi.security import APIKeyHeader, OAuth2PasswordRequestForm
 from fastapi.responses import FileResponse
-from fastapi.staticfiles import StaticFiles
 from passlib.context import CryptContext
 from pydantic import BaseModel
 from sqlalchemy import Column, DateTime, ForeignKey, Integer, String, create_engine
@@ -70,8 +68,8 @@ class ContextSheet(Base):
     id = Column(Integer, primary_key=True, index=True)
     title = Column(String, index=True)
     description = Column(String)
+    interpretation = Column(String, nullable=True)
     context_sheet_type = Column(String)
-    interpretation = Column(String) 
     recording_filename = Column(String)
     created_by = Column(Integer, ForeignKey("users.id"))
     created_at = Column(DateTime, default=datetime.utcnow)
@@ -244,8 +242,8 @@ def generate_safe_filename(extension: str) -> str:
 async def create_context_sheet(
     title: str = Form(...),
     description: str = Form(...),
+    interpretation: str = Form(None),
     context_sheet_type: str = Form(None),
-    interpretation: str = Form(...),
     audio: UploadFile = File(None),
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -297,9 +295,9 @@ async def get_context_sheets(
         result.append({
             "id": sheet.id,
             "title": sheet.title,
-            "description": sheet.description,            
+            "description": sheet.description,
+            "interpretation": sheet.interpretation,
             "context_sheet_type": sheet.context_sheet_type,
-            "interpretation":sheet.interpretation,
             "recording_filename": sheet.recording_filename,
             "created_by": sheet.created_by,
             "created_at": sheet.created_at,
@@ -334,8 +332,8 @@ async def get_context_sheet(
         "id": sheet.id,
         "title": sheet.title,
         "description": sheet.description,
+        "interpretation": sheet.interpretation,
         "context_sheet_type": sheet.context_sheet_type,
-        "interpretation":sheet.interpretation,
         "recording_filename": sheet.recording_filename,
         "created_by": sheet.created_by,
         "created_at": sheet.created_at,
@@ -368,8 +366,8 @@ async def update_context_sheet(
     sheet_id: int,
     title: str = Form(...),
     description: str = Form(...),
+    interpretation: str = Form(None),
     context_sheet_type: str = Form(None),
-    interpretation: str = Form(...),
     audio: UploadFile = File(None),
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -412,6 +410,7 @@ async def update_context_sheet(
     # Update other fields
     sheet.title = title
     sheet.description = description
+    sheet.interpretation = interpretation if interpretation else None
     if context_sheet_type:
         sheet.context_sheet_type = context_sheet_type
     
@@ -450,29 +449,42 @@ async def transcribe_audio(file: UploadFile = File(...)):
 
 
 ### Export Context Sheet ###
-@app.get("/export/{sheet_id}")
+import csv
+
+@app.get("/export/{sheet_title}")
 async def export_context_sheet(
-    sheet_id: int,
+    context_sheet_number: int,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
     sheet = (
         db.query(ContextSheet)
-        .filter(ContextSheet.id == sheet_id, ContextSheet.created_by == user.id)
+        .filter(ContextSheet.title == context_sheet_number, ContextSheet.created_by == user.id)
         .first()
     )
     if not sheet:
         raise HTTPException(status_code=404, detail="Context Sheet not found")
 
-    file_path = f"exports/context_sheet_{sheet_id}.txt"
     os.makedirs("exports", exist_ok=True)
 
-    with open(file_path, "w", encoding="utf-8") as f:
-        f.write(
-            f"Title: {sheet.title}\nDescription: {sheet.description}\nCreated at: {sheet.created_at}"
-        )
+    # Define file path
+    file_path = f"exports/context_sheet_{context_sheet_number}.csv"
 
-    return {"export_path": file_path, "msg": "Context sheet exported successfully"}
+    # Write to CSV
+    with open(file_path, "w", newline="", encoding="utf-8") as csvfile:
+        writer = csv.DictWriter(csvfile, fieldnames=[
+            "dctermcs:identifier",
+            "dcterms:description",
+            "cidoc-crm:P67i_is_referred_to_by"
+        ])
+        writer.writeheader()
+        writer.writerow({
+            "dctermcs:identifier": sheet.title,
+            "dcterms:description": sheet.description,
+            "cidoc-crm:P67i_is_referred_to_by": sheet.interpretation or ""
+        })
+
+    return {"export_path": file_path, "msg": "Context sheet exported as CSV successfully"}
 
 
 ### Recording File Serving ###
