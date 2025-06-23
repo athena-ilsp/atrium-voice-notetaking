@@ -1,9 +1,9 @@
 import React, { useState, useRef, useEffect, useCallback, useMemo } from "react";
 import { useWebSocketASR } from "../hooks/useWebSocketASR";
-import { useFormContext } from "../context/FormContext";
+
 import { useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
-import { useUnsavedChangesWarning } from "../hooks/useUnsavedChangesWarning";
+
 import { useRegisterUnsavedChanges } from "../components/NavLinkWithWarning";
 // Audio recording
 //import { useAudioRecorder } from "../hooks/useAudioRecorder";
@@ -32,9 +32,8 @@ export default function VoiceControlledForm() {
   const [canEdit, setCanEdit] = useState(false);
   const [existingRecordingUrl, setExistingRecordingUrl] = useState(null);
 
-  const { addFormSubmission } = useFormContext();
   const navigate = useNavigate();
-  const { isAuthenticated, user, logout } = useAuth();
+  const { user, logout } = useAuth();
   const { id } = useParams(); // Get the form ID from URL parameters
 
   // Define hasUnsavedChanges condition - only if editable AND actually changed
@@ -52,13 +51,13 @@ export default function VoiceControlledForm() {
   // Audio recording
   const userId = user?.id || 0; // Use actual user ID from Auth context
   //console.log('Current user ID:', userId);
-  const [recordingSessionId, setRecordingSessionId] = useState(() => {
+  const recordingSessionId = (() => {
     const existing = localStorage.getItem("session_id");
     if (existing) return existing;
     const newId = `${new Date().toISOString().replace(/[-:]/g, "_")}_${uuidv4()}`;
     localStorage.setItem("session_id", newId);
     return newId;
-  });
+  })();
 
   const { audioURL, startRecording, stopRecording, getAudioBlob } = useAudioRecorder(userId, recordingSessionId);
 

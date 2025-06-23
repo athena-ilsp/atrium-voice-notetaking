@@ -10,7 +10,7 @@ export function useWebSocketASR({ commands = [], onTranscription }) {
   const [processor, setProcessor] = useState(null);
   const bufferArrayRef = useRef([]);
   const transcriptionBufferRef = useRef([]); // Buffer for recent transcriptions
-  //const lastExecutedCommandRef = useRef(''); // Track last executed command to avoid duplicates
+  const lastTranscriptionRef = useRef(''); // Track last transcription to avoid duplicates
   const CHUNK_SIZE = 16000; // 16 kHz * 1 second
   const TRANSCRIPTION_BUFFER_SIZE = 3; // Keep last 3 transcriptions
 
@@ -43,14 +43,44 @@ export function useWebSocketASR({ commands = [], onTranscription }) {
 
   // Process received transcription and handle commands with buffer approach
   const processTranscription = useCallback((transcriptionText) => {
+    console.log(`🔄 processTranscription called with: "${transcriptionText}"`);
+    console.log(`📋 Last transcription was: "${lastTranscriptionRef.current}"`);
+    
     setTranscript(transcriptionText);
     
     if (onTranscription) {
       onTranscription(transcriptionText);
     }
 
-    // Add to transcription buffer
-    transcriptionBufferRef.current.push(transcriptionText);
+    // Skip if this is the same transcription as the last one (exact duplicate)
+    if (transcriptionText === lastTranscriptionRef.current) {
+      console.log(`⏭️ Skipping exact duplicate transcription: "${transcriptionText}"`);
+      return;
+    }
+
+    // Check if this is an incremental update (current text contains the previous text)
+    let newText = transcriptionText;
+    if (lastTranscriptionRef.current && transcriptionText.startsWith(lastTranscriptionRef.current)) {
+      // Extract only the new part
+      newText = transcriptionText.slice(lastTranscriptionRef.current.length).trim();
+      console.log(`📝 Incremental update detected. New part: "${newText}"`);
+      
+      // If there's no new text, skip processing
+      if (!newText) {
+        console.log(`⏭️ No new text to process`);
+        lastTranscriptionRef.current = transcriptionText;
+        return;
+      }
+    } else {
+      console.log(`🆕 Fresh transcription (not incremental): "${newText}"`);
+    }
+
+    // Update last transcription
+    lastTranscriptionRef.current = transcriptionText;
+    console.log(`✅ Processing new text: "${newText}"`);
+
+    // Add only the new text to transcription buffer
+    transcriptionBufferRef.current.push(newText);
 
     const currentCommands = commandsRef.current;
     const wildcardCommand = currentCommands.find(cmd => cmd.command === "*");
@@ -107,7 +137,7 @@ export function useWebSocketASR({ commands = [], onTranscription }) {
 
   // Initialize WebSocket connection
   const initializeWebSocket = useCallback(() => {
-    const ws = new WebSocket("ws://apps.ilsp.gr:1980/ws?token=YOUR_JWT_TOKEN_HERE");
+    const ws = new WebSocket("ws://asimov.athenarc.gr:1980/ws?token=YOUR_JWT_TOKEN_HERE");
 
     ws.onopen = () => {
       console.log("WebSocket connected for ASR");
@@ -250,6 +280,10 @@ export function useWebSocketASR({ commands = [], onTranscription }) {
 
       // Clear buffer
       bufferArrayRef.current = [];
+      
+      // Clear transcription state for fresh start
+      transcriptionBufferRef.current = [];
+      lastTranscriptionRef.current = '';
       
       setIsListening(false);
     } catch (error) {
