@@ -22,7 +22,8 @@ function Header() {
     <header className="fixed top-0 left-0 right-0 bg-blue-600 text-white shadow-lg z-50">
       <nav className="container mx-auto px-4 h-16 flex items-center justify-between">
         <NavLinkWithWarning to="/" className="text-2xl font-bold hover:text-blue-100">
-          <img src={LogoImg} className="w-full h-auto max-h-10" alt="Atrium app"/>
+         {/* <img src={LogoImg} className="w-full h-auto max-h-10" alt="Atrium app"/>*/}
+          <img src={LogoImg} className="w-auto h-10 object-contain" alt="Atrium app"/>
         </NavLinkWithWarning>
         <ul className="flex list-none m-0 p-0 items-center">
           {/* <li>
