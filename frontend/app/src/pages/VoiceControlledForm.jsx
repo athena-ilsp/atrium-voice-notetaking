@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect, useCallback, useMemo } from "react";
-import SpeechRecognition, { useSpeechRecognition } from "react-speech-recognition";
+import { useWebSocketASR } from "../hooks/useWebSocketASR";
 import { useFormContext } from "../context/FormContext";
 import { useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
@@ -25,7 +25,6 @@ export default function VoiceControlledForm() {
   const [formModified, setFormModified] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
   const [recordingEnabled, setRecordingEnabled] = useState(true);
-  const [isListening, setIsListening] = useState(false);
   const [isStopping, setIsStopping] = useState(false);
   const [submitError, setSubmitError] = useState('');
   const [isEditMode, setIsEditMode] = useState(false);
@@ -157,10 +156,8 @@ export default function VoiceControlledForm() {
   }, []);
 
   useEffect(() => {
-    // Check browser support on component mount
-    if (!SpeechRecognition.browserSupportsSpeechRecognition()) {
-      setBrowserSupported(false);
-    }
+    // WebSocket ASR doesn't depend on browser support for speech recognition
+    setBrowserSupported(true);
   }, []);
 
   // Track form changes to detect unsaved work
@@ -354,7 +351,13 @@ export default function VoiceControlledForm() {
     },
   ], [moveFocus, clearField, handleSubmit, updateField, tempResetTranscript]);
 
-  const { transcript, listening, resetTranscript } = useSpeechRecognition({ commands });
+  const { 
+    transcript, 
+    listening, 
+    resetTranscript, 
+    startListening: startWebSocketListening, 
+    stopListening: stopWebSocketListening 
+  } = useWebSocketASR({ commands });
 
   // Store the resetTranscript function in the ref
   useEffect(() => {
@@ -363,33 +366,35 @@ export default function VoiceControlledForm() {
 
   // Handler for listening toggle
   const handleListeningToggle = async () => {
-    if (isListening) {
+    if (listening) {
       setIsStopping(true);
-      SpeechRecognition.stopListening();
-      setIsListening(false);
+      stopWebSocketListening();
       if (recordingEnabled && isRecording) {
         await stopRecording();
         setIsRecording(false);
       }
       setIsStopping(false);
     } else {
-      SpeechRecognition.startListening({ continuous: true });
-      setIsListening(true);
+      try {
+        await startWebSocketListening();
       if (recordingEnabled && !isRecording) {
         startRecording();
         setIsRecording(true);
+        }
+      } catch (error) {
+        console.error("Failed to start WebSocket ASR:", error);
       }
     }
   };
 
   // If listening is stopped by other means, also stop recording if enabled
   useEffect(() => {
-    if (!isListening && isRecording) {
+    if (!listening && isRecording) {
       stopRecording();
       setIsRecording(false);
     }
     // eslint-disable-next-line
-  }, [isListening]);
+  }, [listening]);
 
   if (!browserSupported) {
     return (
@@ -468,10 +473,10 @@ export default function VoiceControlledForm() {
               type="button"
               onClick={handleListeningToggle}
               disabled={isStopping}
-              className={`w-16 h-16 flex items-center justify-center rounded-full p-0 focus:outline-none focus:ring-2 transition-colors duration-200 ${isListening ? 'bg-green-600 text-white' : 'bg-gray-300 text-gray-700 hover:bg-gray-400'
+              className={`w-16 h-16 flex items-center justify-center rounded-full p-0 focus:outline-none focus:ring-2 transition-colors duration-200 ${listening ? 'bg-green-600 text-white' : 'bg-gray-300 text-gray-700 hover:bg-gray-400'
                 } ${isStopping ? 'opacity-50 cursor-not-allowed' : ''}`}
-              aria-pressed={isListening}
-              aria-label={isListening ? 'Stop Listening' : 'Start Listening'}
+              aria-pressed={listening}
+              aria-label={listening ? 'Stop Listening' : 'Start Listening'}
             >
               <Mic size={46} />
             </button>
