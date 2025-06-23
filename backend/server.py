@@ -215,6 +215,27 @@ async def login(
     }
 
 
+@app.post("/refresh-token")
+async def refresh_token(
+    user: User = Depends(get_current_user), db: Session = Depends(get_db)
+):
+    """Refresh the access token for an authenticated user"""
+    access_token = create_access_token(
+        {"sub": user.username}, timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
+    )
+
+    return {
+        "access_token": access_token,
+        "token_type": "Bearer",
+        "user_info": {
+            "id": user.id,
+            "username": user.username,
+            "full_name": user.full_name,
+            "email": user.email,
+        },
+    }
+
+
 ### Context Sheet Endpoints ###
 
 
