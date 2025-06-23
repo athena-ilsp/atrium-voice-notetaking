@@ -9,10 +9,11 @@ import { useRegisterUnsavedChanges } from "../components/NavLinkWithWarning";
 //import { useAudioRecorder } from "../hooks/useAudioRecorder";
 import { useAudioRecorder } from "../hooks/useAudioRecorder1";
 import { v4 as uuidv4 } from "uuid";
-import { Mic } from 'lucide-react';
+import { Mic, MicOff, Play, Pause, RotateCcw, Volume2, Headphones } from 'lucide-react';
 import { useBlocker } from '../hooks/useBlocker';
 import { Loader } from 'lucide-react';  // Import Loader icon
 import { Switch } from '@headlessui/react';
+import { authenticatedFetch, authenticatedFetchJson } from '../utils/api';
 
 export default function VoiceControlledForm() {
   const [formData, setFormData] = useState({ title: '', description: '' });
@@ -34,7 +35,7 @@ export default function VoiceControlledForm() {
 
   const { addFormSubmission } = useFormContext();
   const navigate = useNavigate();
-  const { isAuthenticated, user } = useAuth();
+  const { isAuthenticated, user, logout } = useAuth();
   const { id } = useParams(); // Get the form ID from URL parameters
 
   // Define hasUnsavedChanges condition - only if editable AND actually changed
@@ -51,7 +52,7 @@ export default function VoiceControlledForm() {
 
   // Audio recording
   const userId = user?.id || 0; // Use actual user ID from Auth context
-  console.log('Current user ID:', userId);
+  //console.log('Current user ID:', userId);
   const [recordingSessionId, setRecordingSessionId] = useState(() => {
     const existing = localStorage.getItem("session_id");
     if (existing) return existing;
@@ -71,18 +72,7 @@ export default function VoiceControlledForm() {
       const fetchFormData = async () => {
         try {
           const apiBase = import.meta.env.VITE_API_BASE_URL;
-          const token = localStorage.getItem('token');
-          const response = await fetch(`${apiBase}/context-sheets/${id}`, {
-            headers: {
-              'Authorization': token,
-            },
-          });
-
-          if (!response.ok) {
-            throw new Error('Failed to fetch form data');
-          }
-
-          const data = await response.json();
+          const data = await authenticatedFetchJson(`${apiBase}/context-sheets/${id}`, {}, logout);
           console.log('Fetched form data:', data);
 
           // Use the can_edit flag from the API response
@@ -108,11 +98,7 @@ export default function VoiceControlledForm() {
               // Try to preload the audio with authorization headers
               const fetchAudio = async () => {
                 try {
-                  const audioResponse = await fetch(`${apiBase}/recordings/${recordingFilename}`, {
-                    headers: {
-                      'Authorization': token,
-                    },
-                  });
+                  const audioResponse = await authenticatedFetch(`${apiBase}/recordings/${recordingFilename}`, {}, logout);
 
                   if (!audioResponse.ok) {
                     if (audioResponse.status === 403) {
@@ -203,10 +189,8 @@ export default function VoiceControlledForm() {
     if (e) e.preventDefault();
     setSubmitError('');
     const apiBase = import.meta.env.VITE_API_BASE_URL;
-    const token = localStorage.getItem('token');
     try {
       let body;
-      let headers = { 'Authorization': token };
       body = new FormData();
       body.append('title', formData.title);
       body.append('description', formData.description);
@@ -255,11 +239,10 @@ export default function VoiceControlledForm() {
       const method = isEditMode ? 'PUT' : 'POST';
 
       // Do not set Content-Type, browser will set it with boundary
-      const response = await fetch(endpoint, {
+      const response = await authenticatedFetch(endpoint, {
         method,
-        headers,
         body,
-      });
+      }, logout);
 
       if (!response.ok) throw new Error('Failed to submit form');
 

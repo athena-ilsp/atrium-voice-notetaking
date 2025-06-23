@@ -2,36 +2,35 @@ import { useMemo, useEffect, useState } from 'react';
 import DataTable from './DataTable';
 import { useNavigate } from 'react-router-dom';
 import { Edit, Eye, Mic, Volume2 } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
+import { authenticatedFetchJson } from '../utils/api';
 
 export default function FormSubmissionsTable() {
   const [data, setData] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const navigate = useNavigate();
+  const { logout } = useAuth();
 
   useEffect(() => {
     const fetchSheets = async () => {
       setLoading(true);
       setError(null);
       try {
-        const token = localStorage.getItem('token');
         const apiBase = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:9500').trim();
-        const response = await fetch(`${apiBase}/context-sheets/`, {
-          headers: {
-            'Authorization': token,
-          },
-        });
-        if (!response.ok) throw new Error('Failed to fetch context sheets');
-        const sheets = await response.json();
+        const sheets = await authenticatedFetchJson(`${apiBase}/context-sheets/`, {}, logout);
         setData(sheets);
       } catch (err) {
-        setError(err.message);
+        // Only show error if it's not an authentication error
+        if (err.message !== 'Authentication expired') {
+          setError(err.message);
+        }
       } finally {
         setLoading(false);
       }
     };
     fetchSheets();
-  }, []);
+  }, [logout]);
 
   const handleRowClick = (row) => {
     const path = `/voice-form/${row.id}`;
