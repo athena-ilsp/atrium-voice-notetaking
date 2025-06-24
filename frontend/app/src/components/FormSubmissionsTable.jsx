@@ -5,6 +5,8 @@ import { Edit, Eye, Mic, Volume2 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { authenticatedFetchJson } from '../utils/api';
 
+
+
 export default function FormSubmissionsTable() {
   const [data, setData] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -38,6 +40,44 @@ export default function FormSubmissionsTable() {
     navigate(path);
   };
 
+  
+const [selectedRows, setSelectedRows] = useState([]);
+
+const handleRowSelect = (id) => {
+  setSelectedRows((prev) =>
+  prev.includes(id) ? prev.filter((rowId) => rowId !== id) : [...prev, id]
+  );
+};
+
+const exportToCSV = () => {
+
+  const selectedData = data.filter((row) => selectedRows.includes(row.id));
+  
+    if (selectedRows.length === 0) {
+      alert('Please select at least one row to export.');
+      return;
+    }
+
+    const csvContent = [
+      ['dctermcs:identifier', 'dcterms:description', 'cidoc-crm:P67i_is_referred_to_by'],
+      ...selectedData.map((row) => [`"${row.id}"`, `"${row.description}"`, `"${row.interpretation}"`]),
+    ]
+      .map((e) => e.join(','))
+      .join('\n');
+
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.setAttribute('download', 'selected_rows.csv');
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  
+};
+
+
+
+
   const columns = useMemo(
     () => [
       // {
@@ -53,6 +93,15 @@ export default function FormSubmissionsTable() {
       {
         accessorKey: 'description',
         header: 'Description',
+        cell: (info) => {
+          const message = info.getValue();
+          return message.length > 80 ? `${message.substring(0, 80)}...` : message;
+        },
+        size: 300,
+      },
+      {
+        accessorKey: 'interpretation',
+        header: 'Interpretation',
         cell: (info) => {
           const message = info.getValue();
           return message.length > 80 ? `${message.substring(0, 80)}...` : message;
@@ -118,9 +167,31 @@ export default function FormSubmissionsTable() {
           
         ),
         size: 100,
-      },
+      },      
+      {
+        id: 'select',
+        header: 'Export',
+        cell: ({ row }) => {
+          
+          const isChecked = selectedRows.includes(row.original.id);   
+          console.log(isChecked);
+          return (
+              <input
+              key={row.original.id + (selectedRows.includes(row.original.id) ? '-checked' : '-unchecked')}
+              type="checkbox"              
+              checked={selectedRows.includes(row.original.id)}
+              onClick={(e) => e.stopPropagation()}
+              onChange={() => handleRowSelect(row.original.id)}
+         
+            />
+          )
+
+        },
+        size: 50,
+      }
+
     ],
-    []
+    [selectedRows]
   );
 
   return (
@@ -129,7 +200,15 @@ export default function FormSubmissionsTable() {
       
       {loading && <div>Loading...</div>}
       {error && <div className="text-red-600">{error}</div>}
-      {!loading && !error && <DataTable data={data} columns={columns} onRowClick={handleRowClick} />}
+      {!loading && !error &&
+          <> 
+            <div className='text-end'> 
+              <button className="text-white" onClick={exportToCSV}>Export CSV</button>
+            </div>
+              <DataTable data={data} columns={columns} onRowClick={handleRowClick} />
+          
+        </>
+      }
     </div>
   );
 } 

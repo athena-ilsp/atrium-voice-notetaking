@@ -14,13 +14,14 @@ import { useBlocker } from '../hooks/useBlocker';
 import { Loader } from 'lucide-react';  // Import Loader icon
 import { Switch } from '@headlessui/react';
 import { authenticatedFetch, authenticatedFetchJson } from '../utils/api';
+import ExportCsvButton from '../hooks/ExportCsvButton';
 
 export default function VoiceControlledForm() {
-  const [formData, setFormData] = useState({ title: '', description: '' });
-  const [initialFormData, setInitialFormData] = useState({ title: '', description: '' });
+  const [formData, setFormData] = useState({ title: '', description: '', interpretation: '' });
+  const [initialFormData, setInitialFormData] = useState({ title: '', description: '', interpretation: '' });
   const [focusedField, setFocusedField] = useState('title');
   const [browserSupported, setBrowserSupported] = useState(true);
-  const [cursorPositions, setCursorPositions] = useState({ title: 0, description: 0 });
+  const [cursorPositions, setCursorPositions] = useState({ title: 0, description: 0, interpretation: 0 });
   const [submitted, setSubmitted] = useState(false);
   const [formModified, setFormModified] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
@@ -41,7 +42,7 @@ export default function VoiceControlledForm() {
     canEdit && // Only consider changes if the user can edit
     formModified && // Form has been modified
     !submitted && // Not already submitted
-    (formData.title !== initialFormData.title || formData.description !== initialFormData.description); // Actual change from initial state
+    (formData.title !== initialFormData.title || formData.description !== initialFormData.description || formData.interpretation !== initialFormData.interpretation); // Actual change from initial state
 
   // Register with the UnsavedChangesProvider (for NavLinkWithWarning)
   useRegisterUnsavedChanges('voice-form', hasUnsavedChanges);
@@ -79,6 +80,7 @@ export default function VoiceControlledForm() {
           const loadedFormData = {
             title: data.title || '',
             description: data.description || '',
+            interpretation: data.interpretation || '',
           };
 
           // Set both current and initial form data
@@ -142,6 +144,7 @@ export default function VoiceControlledForm() {
   const fieldRefs = {
     title: useRef(null),
     description: useRef(null),
+    interpretation: useRef(null),
   };
 
   useEffect(() => {
@@ -180,6 +183,7 @@ export default function VoiceControlledForm() {
       body = new FormData();
       body.append('title', formData.title);
       body.append('description', formData.description);
+      body.append('interpretation', formData.interpretation);
       // TODO: if isRecording first to get the audio blob
       // then stop the recording, this populates the audio url
       // and then send everything as multipart/form-data
@@ -260,7 +264,8 @@ export default function VoiceControlledForm() {
     const updatedFormData = { ...formData, [field]: value };
     const hasChanged =
       updatedFormData.title !== initialFormData.title ||
-      updatedFormData.description !== initialFormData.description;
+      updatedFormData.description !== initialFormData.description ||
+      updatedFormData.interpretation !== initialFormData.interpretation;
 
     setFormModified(hasChanged);
   }, [formData, initialFormData]);
@@ -559,6 +564,33 @@ export default function VoiceControlledForm() {
           />
         </div>
 
+        <div className="mb-4">
+          <label
+            htmlFor="interpretation"
+            className={`block text-gray-700 mb-2 ${focusedField === 'interpretation' ? 'font-bold text-blue-600' : ''}`}
+          >
+            Interpretation
+          </label>
+          <textarea
+            id="interpretation"
+            ref={fieldRefs.interpretation}
+            value={formData.interpretation}
+            onChange={(e) => handleInputChange(e, 'interpretation')}
+            onFocus={() => setFocusedField('interpretation')}
+            onSelect={(e) => handleCursorPosition(e, 'interpretation')}
+            onKeyUp={(e) => handleCursorPosition(e, 'interpretation')}
+            onMouseUp={(e) => handleCursorPosition(e, 'interpretation')}
+            onClick={(e) => handleCursorPosition(e, 'interpretation')}
+            disabled={isEditMode && !canEdit} // Disable if in view-only mode
+            rows={6}
+            className={`w-full px-3 py-2 border ${focusedField === 'interpretation'
+                ? 'border-blue-500 ring-2 ring-blue-200'
+                : 'border-gray-300'
+              } rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 ${isEditMode && !canEdit ? 'bg-gray-100' : ''
+              }`}
+          />
+        </div>
+
         <button
           type="submit"
           disabled={isEditMode && !canEdit} // Disable if in view-only mode
@@ -569,13 +601,16 @@ export default function VoiceControlledForm() {
         </button>
 
         {isEditMode && (
-          <button
-            type="button"
-            onClick={() => navigate('/')}
-            className="bg-gray-500 text-white px-4 py-2 rounded-md hover:bg-gray-600 focus:outline-none focus:ring-2 focus:ring-gray-500"
-          >
-            Cancel
-          </button>
+          <>
+            <button
+              type="button"
+              onClick={() => navigate('/')}
+              className="bg-gray-500 text-white px-4 py-2 rounded-md hover:bg-gray-600 focus:outline-none focus:ring-2 focus:ring-gray-500 mr-2"
+            >
+              Cancel
+            </button>
+            <ExportCsvButton sheetId={id} />
+          </>
         )}
       </form>
 
