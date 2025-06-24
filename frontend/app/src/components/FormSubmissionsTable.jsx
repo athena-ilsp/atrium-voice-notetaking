@@ -43,9 +43,19 @@ export default function FormSubmissionsTable() {
   
 const [selectedRows, setSelectedRows] = useState([]);
 
+// Populate all rows as selected on first render
+useEffect(() => {
+  if (data?.length) {
+    const allIds = data.map((row) => row.id);
+    setSelectedRows(allIds);
+  }
+}, [data]);
+
 const handleRowSelect = (id) => {
-  setSelectedRows((prev) =>
-  prev.includes(id) ? prev.filter((rowId) => rowId !== id) : [...prev, id]
+  setSelectedRows((prevSelected) =>
+    prevSelected.includes(id)
+      ? prevSelected.filter((rowId) => rowId !== id)
+      : [...prevSelected, id]
   );
 };
 
@@ -60,15 +70,15 @@ const exportToCSV = () => {
 
     const csvContent = [
       ['dctermcs:identifier', 'dcterms:description', 'cidoc-crm:P67i_is_referred_to_by'],
-      ...selectedData.map((row) => [`"${row.id}"`, `"${row.description}"`, `"${row.interpretation}"`]),
+      ...selectedData.map((row) => [`"${row.title}"`, `"${row.description}"`, `"${row.interpretation}"`]),
     ]
-      .map((e) => e.join(','))
+      .map((e) => e.join(';'))
       .join('\n');
 
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
     const link = document.createElement('a');
     link.href = URL.createObjectURL(blob);
-    link.setAttribute('download', 'selected_rows.csv');
+    link.setAttribute('download', 'context_sheets.csv');
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -110,11 +120,7 @@ const exportToCSV = () => {
         },
         size: 300,
       },
-      {
-        accessorKey: 'created_by',
-        header: 'Created By',
-        size: 100,
-      },
+
       {
         accessorKey: 'created_at',
         header: 'Created At',
@@ -174,20 +180,16 @@ const exportToCSV = () => {
         id: 'select',
         header: 'Export',
         cell: ({ row }) => {
-          
-          const isChecked = selectedRows.includes(row.original.id);   
-          console.log(isChecked);
+          const isChecked = selectedRows.includes(row.original.id);
+
           return (
-              <input
-              key={row.original.id + (selectedRows.includes(row.original.id) ? '-checked' : '-unchecked')}
-              type="checkbox"              
-              checked={selectedRows.includes(row.original.id)}
+            <input
+              type="checkbox"
+              checked={isChecked}
               onClick={(e) => e.stopPropagation()}
               onChange={() => handleRowSelect(row.original.id)}
-         
             />
-          )
-
+          );
         },
         size: 50,
       }
@@ -198,18 +200,19 @@ const exportToCSV = () => {
 
   return (
     <div className="w-full">
-      <h2 className="text-2xl font-bold mb-4">Form Submissions</h2>
+      <h2 className="text-2xl font-bold mb-4">Context Forms</h2>
       
       {loading && <div>Loading...</div>}
       {error && <div className="text-red-600">{error}</div>}
       {!loading && !error &&
-          <> 
-            <div className='text-end'> 
-              <button className="text-white" onClick={exportToCSV}>Export CSV</button>
+          <>
+            <div className='text-end'>
+              <div className="fixed right-4 z-50 md:static md:bottom-auto md:left-auto md:right-auto">
+                <button className="w-full md:w-auto bg-blue-600 text-white md:text-sm text-xs md:py-3 py-1 rounded-lg shadow-lg" onClick={exportToCSV}>Export CSV</button>
+              </div>
             </div>
-              <DataTable data={data} columns={columns} onRowClick={handleRowClick} />
-          
-        </>
+            <DataTable data={data} columns={columns} onRowClick={handleRowClick} />
+          </>
       }
     </div>
   );
