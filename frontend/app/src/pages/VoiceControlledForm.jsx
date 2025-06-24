@@ -609,6 +609,36 @@ export default function VoiceControlledForm() {
             >
               Cancel
             </button>
+
+            {canEdit && (
+              <button
+                type="button"
+                onClick={async () => {
+                  const confirmed = window.confirm("Are you sure you want to delete this?");
+                  if (!confirmed) return;
+
+                  try {
+                    const apiBase = import.meta.env.VITE_API_BASE_URL;
+                    const response = await authenticatedFetch(`${apiBase}/context-sheets/${id}`, {
+                      method: 'DELETE'
+                    }, logout);
+
+                    if (!response.ok) {
+                      throw new Error(`Server error: ${response.status}`);
+                    }
+
+                    // Navigate back to main page after successful deletion
+                    navigate('/');
+                  } catch (error) {
+                    console.error('API call failed:', error);
+                    alert('Failed to delete. Please try again.');
+                  }
+                }}
+                className="bg-red-500 text-white px-4 py-2 rounded-md hover:bg-red-600 focus:outline-none focus:ring-2 focus:ring-red-500 mr-2"
+              >
+                Delete
+              </button>
+            )}
             <ExportCsvButton sheetId={id} />
           </>
         )}
