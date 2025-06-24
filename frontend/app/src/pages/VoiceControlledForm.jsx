@@ -144,30 +144,6 @@ export default function VoiceControlledForm() {
     description: useRef(null),
   };
 
-  // Create an object for speech recognition with separate callback references
-  const resetTranscriptRef = useRef();
-  const flushRemainingTextRef = useRef();
-  const stopWebSocketListeningRef = useRef();
-
-  // Make a temporary version for use before the hook is called
-  const tempResetTranscript = useCallback(() => {
-    if (resetTranscriptRef.current) {
-      resetTranscriptRef.current();
-    }
-  }, []);
-
-  const tempFlushRemainingText = useCallback(() => {
-    if (flushRemainingTextRef.current) {
-      flushRemainingTextRef.current();
-    }
-  }, []);
-
-  const tempStopWebSocketListening = useCallback(() => {
-    if (stopWebSocketListeningRef.current) {
-      stopWebSocketListeningRef.current();
-    }
-  }, []);
-
   useEffect(() => {
     // WebSocket ASR doesn't depend on browser support for speech recognition
     setBrowserSupported(true);
@@ -333,19 +309,29 @@ export default function VoiceControlledForm() {
     });
   }, [focusedField, cursorPositions]);
 
+  // Store stopWebSocketListening in a ref to avoid circular dependency
+  const stopListeningRef = useRef();
+
+  // Handle submit form command
+  const handleSubmitCommand = useCallback(() => {
+    // Stop listening first to prevent interference
+    if (stopListeningRef.current) {
+      stopListeningRef.current();
+    }
+    handleSubmit();
+  }, [handleSubmit]);
+
   // Memoize the commands array to prevent unnecessary re-renders
   const commands = useMemo(() => [
     {
       command: "next field",  // επόμενο
       callback: () => {
-        tempResetTranscript(); // prevent updating the field with the command word
         moveFocus(1)
       },
     },
     {
       command: "previous field", // προηγούμενο
       callback: () => {
-        tempResetTranscript();
         moveFocus(-1)
       },
     },
@@ -355,41 +341,24 @@ export default function VoiceControlledForm() {
     },
     {
       command: "submit form", // υποβολή
-      callback: () => {
-        // Flush any remaining text to the focused field before submitting
-        tempFlushRemainingText();
-        tempStopWebSocketListening();
-        handleSubmit();
-      },
+      callback: handleSubmitCommand,
     },
     {
       command: "*", // Capture any spoken text
       callback: (spokenText) => updateField(spokenText),
     },
-  ], [moveFocus, clearField, handleSubmit, updateField, tempResetTranscript, tempFlushRemainingText, tempStopWebSocketListening]);
+  ], [moveFocus, clearField, updateField, handleSubmitCommand]);
 
   const { 
     transcript, 
     listening, 
-    resetTranscript, 
     startListening: startWebSocketListening, 
-    stopListening: stopWebSocketListening,
-    flushRemainingText
+    stopListening: stopWebSocketListening
   } = useWebSocketASR({ commands });
-
-  // Store the resetTranscript function in the ref
-  useEffect(() => {
-    resetTranscriptRef.current = resetTranscript;
-  }, [resetTranscript]);
-
-  // Store the flushRemainingText function in the ref
-  useEffect(() => {
-    flushRemainingTextRef.current = flushRemainingText;
-  }, [flushRemainingText]);
 
   // Store the stopWebSocketListening function in the ref
   useEffect(() => {
-    stopWebSocketListeningRef.current = stopWebSocketListening;
+    stopListeningRef.current = stopWebSocketListening;
   }, [stopWebSocketListening]);
 
   // Handler for listening toggle
