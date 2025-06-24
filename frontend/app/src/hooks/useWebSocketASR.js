@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useCallback } from "react";
 
-export function useWebSocketASR({ commands = [], onTranscription }) {
+export function useWebSocketASR({ commands = [], onTranscription, onFlushText }) {
   const [isListening, setIsListening] = useState(false);
   const [transcript, setTranscript] = useState('');
   const [websocket, setWebsocket] = useState(null);
@@ -11,8 +11,10 @@ export function useWebSocketASR({ commands = [], onTranscription }) {
   const bufferArrayRef = useRef([]);
   const transcriptionBufferRef = useRef([]); // Buffer for recent transcriptions
   const lastTranscriptionRef = useRef(''); // Track last transcription to avoid duplicates
+  const flushTimerRef = useRef(null); // Timer for auto-flushing text
   const CHUNK_SIZE = 16000; // 16 kHz * 1 second
-  const TRANSCRIPTION_BUFFER_SIZE = 3; // Keep last 3 transcriptions
+  const TRANSCRIPTION_BUFFER_SIZE = 2; // Reduced buffer size for faster response
+  const AUTO_FLUSH_DELAY = 2000; // Auto-flush text after 2 seconds of no new speech
 
   // Store commands in ref to avoid dependency issues
   const commandsRef = useRef(commands);
@@ -112,6 +114,12 @@ export function useWebSocketASR({ commands = [], onTranscription }) {
     }
 
     if (commandExecuted) {
+      // Clear any pending auto-flush timer since we're processing a command
+      if (flushTimerRef.current) {
+        clearTimeout(flushTimerRef.current);
+        flushTimerRef.current = null;
+      }
+      
       // Send any remaining text to wildcard
       if (remainingText && wildcardCommand) {
         console.log(`Sending remaining text to wildcard: "${remainingText}"`);
@@ -121,6 +129,12 @@ export function useWebSocketASR({ commands = [], onTranscription }) {
       // Clear the buffer after processing command
       transcriptionBufferRef.current = [];
     } else if (transcriptionBufferRef.current.length >= TRANSCRIPTION_BUFFER_SIZE) {
+      // Clear any pending auto-flush timer since we're flushing now
+      if (flushTimerRef.current) {
+        clearTimeout(flushTimerRef.current);
+        flushTimerRef.current = null;
+      }
+      
       // Buffer full, no commands found - flush all text to wildcard and clear buffer
       if (combinedText.trim() && wildcardCommand) {
         console.log(`Buffer full, flushing all text to wildcard: "${combinedText}"`);
@@ -131,14 +145,57 @@ export function useWebSocketASR({ commands = [], onTranscription }) {
       // Keep accumulating for potential future commands
       // Don't send current transcription to wildcard yet - wait for more context
       console.log(`Accumulating in buffer: [${transcriptionBufferRef.current.join(', ')}]`);
+      
+      // Set up auto-flush timer
+      if (flushTimerRef.current) {
+        clearTimeout(flushTimerRef.current);
+      }
+      
+      flushTimerRef.current = setTimeout(() => {
+        const currentCommands = commandsRef.current;
+        const wildcardCommand = currentCommands.find(cmd => cmd.command === "*");
+        const combinedText = transcriptionBufferRef.current.join(' ');
+        
+        if (combinedText.trim() && wildcardCommand) {
+          console.log(`⏰ Auto-flushing accumulated text to wildcard: "${combinedText}"`);
+          wildcardCommand.callback(combinedText);
+          transcriptionBufferRef.current = [];
+        }
+      }, AUTO_FLUSH_DELAY);
     }
 
   }, [onTranscription]);
 
+  // Get WebSocket URL from environment variables
+  const getWebSocketUrl = () => {
+    const wsUrl = import.meta.env.VITE_ASR_WEBSOCKET_URL || "ws://asimov.athenarc.gr:1980/ws";
+    const token = import.meta.env.VITE_ASR_TOKEN || "YOUR_JWT_TOKEN_HERE";
+    return `${wsUrl}?token=${token}`;
+  };
+
+  // Function to flush remaining buffer text to wildcard
+  const flushRemainingText = useCallback(() => {
+    const currentCommands = commandsRef.current;
+    const wildcardCommand = currentCommands.find(cmd => cmd.command === "*");
+    const combinedText = transcriptionBufferRef.current.join(' ');
+    
+    if (combinedText.trim() && wildcardCommand) {
+      console.log(`🚰 Flushing remaining text to wildcard: "${combinedText}"`);
+      wildcardCommand.callback(combinedText);
+    }
+    
+    // Clear the buffer
+    transcriptionBufferRef.current = [];
+    
+    // Call external flush callback if provided
+    if (onFlushText && combinedText.trim()) {
+      onFlushText(combinedText);
+    }
+  }, [onFlushText]);
+
   // Initialize WebSocket connection
   const initializeWebSocket = useCallback(() => {
-    //wss://asimov.athenarc.gr/asr/ws?token=YOUR_JWT_TOKEN_HERE
-    const ws = new WebSocket("ws://asimov.athenarc.gr:1982/ws?token=YOUR_JWT_TOKEN_HERE");
+    const ws = new WebSocket(getWebSocketUrl());
 
     ws.onopen = () => {
       console.log("WebSocket connected for ASR");
@@ -282,8 +339,16 @@ export function useWebSocketASR({ commands = [], onTranscription }) {
       // Clear buffer
       bufferArrayRef.current = [];
       
+      // Clear any pending flush timer
+      if (flushTimerRef.current) {
+        clearTimeout(flushTimerRef.current);
+        flushTimerRef.current = null;
+      }
+      
+      // Flush any remaining text before clearing
+      flushRemainingText();
+      
       // Clear transcription state for fresh start
-      transcriptionBufferRef.current = [];
       lastTranscriptionRef.current = '';
       
       setIsListening(false);
@@ -313,6 +378,7 @@ export function useWebSocketASR({ commands = [], onTranscription }) {
     resetTranscript,
     startListening,
     stopListening,
+    flushRemainingText,
     browserSupportsSpeechRecognition: () => true, // WebSocket ASR doesn't depend on browser support
   };
 } 

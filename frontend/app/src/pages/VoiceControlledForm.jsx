@@ -146,11 +146,25 @@ export default function VoiceControlledForm() {
 
   // Create an object for speech recognition with separate callback references
   const resetTranscriptRef = useRef();
+  const flushRemainingTextRef = useRef();
+  const stopWebSocketListeningRef = useRef();
 
   // Make a temporary version for use before the hook is called
   const tempResetTranscript = useCallback(() => {
     if (resetTranscriptRef.current) {
       resetTranscriptRef.current();
+    }
+  }, []);
+
+  const tempFlushRemainingText = useCallback(() => {
+    if (flushRemainingTextRef.current) {
+      flushRemainingTextRef.current();
+    }
+  }, []);
+
+  const tempStopWebSocketListening = useCallback(() => {
+    if (stopWebSocketListeningRef.current) {
+      stopWebSocketListeningRef.current();
     }
   }, []);
 
@@ -342,6 +356,9 @@ export default function VoiceControlledForm() {
     {
       command: "submit form", // υποβολή
       callback: () => {
+        // Flush any remaining text to the focused field before submitting
+        tempFlushRemainingText();
+        tempStopWebSocketListening();
         handleSubmit();
       },
     },
@@ -349,14 +366,15 @@ export default function VoiceControlledForm() {
       command: "*", // Capture any spoken text
       callback: (spokenText) => updateField(spokenText),
     },
-  ], [moveFocus, clearField, handleSubmit, updateField, tempResetTranscript]);
+  ], [moveFocus, clearField, handleSubmit, updateField, tempResetTranscript, tempFlushRemainingText, tempStopWebSocketListening]);
 
   const { 
     transcript, 
     listening, 
     resetTranscript, 
     startListening: startWebSocketListening, 
-    stopListening: stopWebSocketListening 
+    stopListening: stopWebSocketListening,
+    flushRemainingText
   } = useWebSocketASR({ commands });
 
   // Store the resetTranscript function in the ref
@@ -364,10 +382,21 @@ export default function VoiceControlledForm() {
     resetTranscriptRef.current = resetTranscript;
   }, [resetTranscript]);
 
+  // Store the flushRemainingText function in the ref
+  useEffect(() => {
+    flushRemainingTextRef.current = flushRemainingText;
+  }, [flushRemainingText]);
+
+  // Store the stopWebSocketListening function in the ref
+  useEffect(() => {
+    stopWebSocketListeningRef.current = stopWebSocketListening;
+  }, [stopWebSocketListening]);
+
   // Handler for listening toggle
   const handleListeningToggle = async () => {
     if (listening) {
       setIsStopping(true);
+      // Flush remaining text before stopping (will be handled by stopListening)
       stopWebSocketListening();
       if (recordingEnabled && isRecording) {
         await stopRecording();
