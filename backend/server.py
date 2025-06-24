@@ -19,9 +19,6 @@ from sqlalchemy import Column, DateTime, ForeignKey, Integer, String, create_eng
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import joinedload, relationship, sessionmaker, Session
 
-import uuid
-import re
-
 # Load environment variables
 load_dotenv()
 
@@ -238,20 +235,6 @@ async def refresh_token(
 
 
 ### Context Sheet Endpoints ###
-
-
-def generate_safe_filename(extension: str) -> str:
-    """Generate a safe filename using UUID, removing any non-alphanumeric characters."""
-    # Generate UUID and remove hyphens
-    safe_uuid = str(uuid.uuid4()).replace("-", "")
-    return f"{safe_uuid}.{extension}"
-
-
-def generate_safe_filename(extension: str) -> str:
-    """Generate a safe filename using UUID, removing any non-alphanumeric characters."""
-    # Generate UUID and remove hyphens
-    safe_uuid = str(uuid.uuid4()).replace('-', '')
-    return f"{safe_uuid}.{extension}"
 
 
 def generate_safe_filename(extension: str) -> str:

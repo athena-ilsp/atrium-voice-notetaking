@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WebSocket Audio Streaming Client</title>
+</head>
+<body>
+    <h1>WebSocket Audio Streaming Client</h1>
+    <button id="startButton" onclick="startAudioStream()">Start Streaming</button>
+    <button id="stopButton" onclick="stopAudioStream()" disabled>Stop Streaming</button>
+    <p>Status:</p>
+    <pre id="status">Waiting for user action...</pre>
+    <p>Transcription:</p>
+    <pre id="transcription">No transcription yet.</pre>
+
+    <script>
+        let websocket = null;
+        let audioContext = null;
+        let mediaStreamSource = null;
+        let audioStream = null;
+        let processor = null;
+        let isStreaming = false;
+        let bufferArray = []; // To store audio data until 1 second chunk is ready
+        const CHUNK_SIZE = 16000; // 16 kHz * 1 second
+
+        // WebSocket connection setup
+        window.onload = () => {
+            websocket = new WebSocket("ws://asimov.ilsp.gr:1980/ws?token=YOUR_JWT_TOKEN_HERE");
+
+            websocket.onopen = () => {
+                updateStatus("WebSocket connected.");
+            };
+
+            websocket.onmessage = (event) => {
+                const data = JSON.parse(event.data);
+                updateTranscription(data.transcription || "No transcription received.");
+            };
+
+            websocket.onerror = (error) => {
+                updateStatus(`WebSocket error: ${error.message}`);
+            };
+
+            websocket.onclose = () => {
+                updateStatus("WebSocket connection closed.");
+            };
+        };
+
+        function updateStatus(message) {
+            const statusElement = document.getElementById("status");
+            statusElement.textContent = message;
+        }
+
+        function updateTranscription(transcription) {
+            const transcriptionElement = document.getElementById("transcription");
+            transcriptionElement.textContent = transcription;
+        }
+
+        // Convert Float32Array to Int16Array for 16-bit PCM encoding
+        function convertFloat32ToInt16(buffer) {
+            const len = buffer.length;
+            const result = new Int16Array(len);
+            for (let i = 0; i < len; i++) {
+                // Convert float [-1.0, 1.0] to int16 [-32768, 32767]
+                result[i] = Math.min(1, Math.max(-1, buffer[i])) * 0x7FFF;
+            }
+            return result;
+        }
+
+        // Convert Int16Array to raw binary data for WebSocket transmission
+        function convertToBinary(data) {
+            const buffer = new ArrayBuffer(data.length * 2); // 2 bytes per sample (16 bits)
+            const view = new DataView(buffer);
+            for (let i = 0; i < data.length; i++) {
+                view.setInt16(i * 2, data[i], true); // true for little-endian byte order
+            }
+            return new Uint8Array(buffer);
+        }
+
+        // Start streaming audio from the microphone
+        function startAudioStream() {
+            if (!websocket || websocket.readyState !== WebSocket.OPEN) {
+                updateStatus("WebSocket is not open. Cannot start audio stream.");
+                return;
+            }
+
+            // Send initial start message
+            const startMessage = {
+                command: "start",
+                type: "stream",
+                language: "en"
+            };
+            websocket.send(JSON.stringify(startMessage));
+
+            navigator.mediaDevices.getUserMedia({ audio: true })
+                .then((stream) => {
+                    updateStatus("Microphone access granted.");
+                    audioStream = stream;
+
+                    // Create a new AudioContext with a 16 kHz sample rate
+                    audioContext = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 16000 });
+
+                    mediaStreamSource = audioContext.createMediaStreamSource(stream);
+
+                    processor = audioContext.createScriptProcessor(4096, 1, 1);
+                    processor.onaudioprocess = (audioEvent) => {
+                        const audioData = audioEvent.inputBuffer.getChannelData(0);
+
+                        // Ensure audio is 16 kHz (resampling)
+                        const int16Array = convertFloat32ToInt16(audioData); // Convert to 16-bit PCM
+                        
+                        // Store the audio data in bufferArray until we have 1 second of data
+                        bufferArray.push(...int16Array);
+
+                        // If we have enough data for 1 second (16000 samples), send it
+                        if (bufferArray.length >= CHUNK_SIZE) {
+                            // Get the first 16000 samples (1 second of audio)
+                            const chunk = bufferArray.slice(0, CHUNK_SIZE);
+
+                            // Clear the bufferArray for the next chunk
+                            bufferArray = bufferArray.slice(CHUNK_SIZE);
+
+                            // Convert the 16-bit PCM data to raw binary format
+                            const binaryData = convertToBinary(chunk);
+
+                            // Send the audio chunk to the server
+                            const audioBase64 = btoa(String.fromCharCode.apply(null, binaryData));
+                            const message = { audio_data: audioBase64 };
+
+                            websocket.send(JSON.stringify(message));
+                        }
+                    };
+
+                    mediaStreamSource.connect(processor);
+                    processor.connect(audioContext.destination);
+
+                    document.getElementById("startButton").disabled = true;
+                    document.getElementById("stopButton").disabled = false;
+
+                    updateStatus("Audio streaming started.");
+                    isStreaming = true;
+                })
+                .catch((error) => {
+                    updateStatus(`Error accessing microphone: ${error.message}`);
+                });
+        }
+
+        // Stop streaming audio from the microphone
+        function stopAudioStream() {
+            if (audioStream) {
+                audioStream.getTracks().forEach((track) => track.stop());
+            }
+
+            if (audioContext) {
+                audioContext.close();
+            }
+
+            // Send a stop message (optional if needed by your server)
+            const stopMessage = {
+                command: "stop"
+            };
+            websocket.send(JSON.stringify(stopMessage));
+
+            document.getElementById("startButton").disabled = false;
+            document.getElementById("stopButton").disabled = true;
+
+            updateStatus("Audio streaming stopped.");
+            isStreaming = false;
+        }
+    </script>
+</body>
+</html>
