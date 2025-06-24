@@ -95,6 +95,7 @@ const exportToCSV = () => {
         header: 'Description',
         cell: (info) => {
           const message = info.getValue();
+          if (!message) return '-';
           return message.length > 80 ? `${message.substring(0, 80)}...` : message;
         },
         size: 300,
@@ -104,6 +105,7 @@ const exportToCSV = () => {
         header: 'Interpretation',
         cell: (info) => {
           const message = info.getValue();
+          if (!message) return '-';
           return message.length > 80 ? `${message.substring(0, 80)}...` : message;
         },
         size: 300,
