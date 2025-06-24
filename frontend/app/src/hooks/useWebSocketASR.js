@@ -137,7 +137,8 @@ export function useWebSocketASR({ commands = [], onTranscription }) {
 
   // Initialize WebSocket connection
   const initializeWebSocket = useCallback(() => {
-    const ws = new WebSocket("ws://asimov.athenarc.gr:1980/ws?token=YOUR_JWT_TOKEN_HERE");
+    //wss://asimov.athenarc.gr/asr/ws?token=YOUR_JWT_TOKEN_HERE
+    const ws = new WebSocket("ws://asimov.athenarc.gr:1982/ws?token=YOUR_JWT_TOKEN_HERE");
 
     ws.onopen = () => {
       console.log("WebSocket connected for ASR");

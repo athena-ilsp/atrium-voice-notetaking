@@ -246,16 +246,17 @@ export default function VoiceControlledForm() {
       setFormModified(false);
 
       setTimeout(() => {
-        if (isEditMode) {
-          // Return to the forms list
-          navigate('/');
-        } else {
-          // Clear the form for a new entry
-          setFormData({ title: '', description: '' });
-          setCursorPositions({ title: 0, description: 0 });
-          setSubmitted(false);
-        }
-      }, 3000);
+        navigate('/');
+        // if (isEditMode) {
+        //   // Return to the forms list
+        //   navigate('/');
+        // } else {
+        //   // Clear the form for a new entry
+        //   setFormData({ title: '', description: '' });
+        //   setCursorPositions({ title: 0, description: 0 });
+        //   setSubmitted(false);
+        // }
+      }, 2000);
     } catch (err) {
       setSubmitError('Submission failed: ' + err.message);
     }
