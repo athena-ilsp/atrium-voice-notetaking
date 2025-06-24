@@ -17,7 +17,7 @@ const Termsofuse = () => {
             Users are expected to use the ASR system in a respectful and appropriate manner. While the system does not engage in conversation, all verbal input must comply with standards of respectful, non-discriminatory, and non-offensive language. Any attempt to misuse the system will result in revocation of access.
             </p>
 
-            <h2>Appropriate Content</h2>
+            <h2 className="text-xl font-semibold text-gray-800 py-2">Appropriate Content</h2>
             <p>
             The system is to be used exclusively for research-related, fieldwork-relevant input. Users should avoid submitting personal data or any inappropriate, offensive, or irrelevant content. The recorded data are intended to support archaeological research and development of digital field tools only.
             </p>

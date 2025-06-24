@@ -617,6 +617,42 @@ export default function VoiceControlledForm() {
           {isEditMode ? 'Update' : 'Submit'}
         </button>
 
+        {isEditMode && ( 
+          <button
+            type="button"
+            onClick={async () => {
+              const confirmed = window.confirm("Are you sure you want to delete this?");
+              if (!confirmed) return;
+
+              try {
+                 const apiBase = import.meta.env.VITE_API_BASE_URL;
+                 const token = localStorage.getItem('token');                    
+                  const response = await fetch(`${apiBase}/context-sheets/${id}`, {
+                      method: 'DELETE',
+                      headers: {
+                        'Authorization': token,
+                      }
+                  });
+
+                if (!response.ok) {
+                  throw new Error(`Server error: ${response.status}`);
+                }
+
+                // Optional: navigate or update UI after success
+                navigate('/');
+              } catch (error) {
+                console.error('API call failed:', error);
+                alert('Failed to delete. Please try again.');
+              }
+            }}
+            className="bg-red-500 text-white px-4 py-2 rounded-md hover:bg-red-600 focus:outline-none focus:ring-2 focus:ring-red-500 mr-2"
+          >
+            Delete
+          </button>
+
+
+        )}
+
         {isEditMode && (
           <button
             type="button"

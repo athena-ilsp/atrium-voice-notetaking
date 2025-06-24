@@ -23,7 +23,7 @@ const ExportCsvButton =  ({sheetId}) => {
 
         // Convert to CSV string manually
         const csvHeaders = ['dctermcs:identifier', 'dcterms:description', 'cidoc-crm:P67i_is_referred_to_by']; 
-        const csvRow = [`"${data.id}"`, `"${data.description}"`, `"${data.interpretation}"`]; 
+        const csvRow = [`"${data.title}"`, `"${data.description}"`, `"${data.interpretation}"`]; 
         const csvContent = [csvHeaders.join(';'), csvRow.join(';')].join('\n');
         //console.log(csvContent);
         
