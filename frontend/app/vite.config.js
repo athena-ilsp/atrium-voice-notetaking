@@ -1,10 +1,9 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react-swc';
-const ASSET_URL = process.env.ASSET_URL || '';
 
 // https://vite.dev/config/
 export default defineConfig({
-    base: `${ASSET_URL}/atrium/`,
+    base: '/',
     plugins: [react()],
     server: {
         port: 4000, // Change this to your desired port
