@@ -18,6 +18,7 @@ from pydantic import BaseModel
 from sqlalchemy import Column, DateTime, ForeignKey, Integer, String, create_engine
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import joinedload, relationship, sessionmaker, Session
+from pydub import AudioSegment
 
 # Load environment variables
 load_dotenv()
@@ -244,6 +245,21 @@ def generate_safe_filename(extension: str) -> str:
     return f"{safe_uuid}.{extension}"
 
 
+def convert_audio_to_mp3(input_path: str, output_path: str) -> bool:
+    """Convert audio file to MP3 format using pydub"""
+    try:
+        # Load the audio file (pydub can handle various formats including weba/webm)
+        audio = AudioSegment.from_file(input_path)
+        
+        # Export as MP3
+        audio.export(output_path, format="mp3")
+        
+        return True
+    except Exception as e:
+        print(f"Error converting audio to MP3: {e}")
+        return False
+
+
 @app.post("/context-sheets/")
 async def create_context_sheet(
     title: str = Form(...),
@@ -262,15 +278,36 @@ async def create_context_sheet(
         )
         # Sanitize the extension to be safe
         safe_extension = re.sub(r"[^a-zA-Z0-9]", "", file_extension)
-        recording_filename = generate_safe_filename(safe_extension)
-
+        
         # Create uploads directory if it doesn't exist
         os.makedirs("uploads", exist_ok=True)
-
-        # Save the file
-        file_path = os.path.join("uploads", recording_filename)
-        with open(file_path, "wb") as buffer:
-            shutil.copyfileobj(audio.file, buffer)
+        
+        # If it's a .weba file, save temporarily and convert to mp3
+        if safe_extension.lower() in ['weba', 'webm']:
+            # Save the original file temporarily
+            temp_filename = generate_safe_filename(safe_extension)
+            temp_file_path = os.path.join("uploads", temp_filename)
+            with open(temp_file_path, "wb") as buffer:
+                shutil.copyfileobj(audio.file, buffer)
+            
+            # Generate final MP3 filename
+            recording_filename = generate_safe_filename("mp3")
+            mp3_file_path = os.path.join("uploads", recording_filename)
+            
+            # Convert to MP3
+            if convert_audio_to_mp3(temp_file_path, mp3_file_path):
+                # Remove the temporary file after successful conversion
+                os.remove(temp_file_path)
+            else:
+                # If conversion failed, keep the original file
+                recording_filename = temp_filename
+                raise HTTPException(status_code=500, detail="Audio conversion failed")
+        else:
+            # For other formats, save directly
+            recording_filename = generate_safe_filename(safe_extension)
+            file_path = os.path.join("uploads", recording_filename)
+            with open(file_path, "wb") as buffer:
+                shutil.copyfileobj(audio.file, buffer)
 
     # Create and save the context sheet with audio filename in a single call
     new_sheet = ContextSheet(
@@ -401,15 +438,36 @@ async def update_context_sheet(
         )
         # Sanitize the extension to be safe
         safe_extension = re.sub(r"[^a-zA-Z0-9]", "", file_extension)
-        recording_filename = generate_safe_filename(safe_extension)
 
         # Create uploads directory if it doesn't exist
         os.makedirs("uploads", exist_ok=True)
-
-        # Save the file
-        file_path = os.path.join("uploads", recording_filename)
-        with open(file_path, "wb") as buffer:
-            shutil.copyfileobj(audio.file, buffer)
+        
+        # If it's a .weba file, save temporarily and convert to mp3
+        if safe_extension.lower() in ['weba', 'webm']:
+            # Save the original file temporarily
+            temp_filename = generate_safe_filename(safe_extension)
+            temp_file_path = os.path.join("uploads", temp_filename)
+            with open(temp_file_path, "wb") as buffer:
+                shutil.copyfileobj(audio.file, buffer)
+            
+            # Generate final MP3 filename
+            recording_filename = generate_safe_filename("mp3")
+            mp3_file_path = os.path.join("uploads", recording_filename)
+            
+            # Convert to MP3
+            if convert_audio_to_mp3(temp_file_path, mp3_file_path):
+                # Remove the temporary file after successful conversion
+                os.remove(temp_file_path)
+            else:
+                # If conversion failed, keep the original file
+                recording_filename = temp_filename
+                raise HTTPException(status_code=500, detail="Audio conversion failed")
+        else:
+            # For other formats, save directly
+            recording_filename = generate_safe_filename(safe_extension)
+            file_path = os.path.join("uploads", recording_filename)
+            with open(file_path, "wb") as buffer:
+                shutil.copyfileobj(audio.file, buffer)
             
         sheet.recording_filename = recording_filename
     
