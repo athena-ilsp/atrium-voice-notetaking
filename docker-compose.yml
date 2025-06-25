@@ -35,24 +35,15 @@ services:
     build: ./frontend
     container_name: archeonotes_frontend
     ports:
-      - "${FRONTEND_PORT:-3050}:3050"
+      - "${FRONTEND_HTTP_PORT:-8080}:80"
+      - "${FRONTEND_HTTPS_PORT:-8443}:443"
     environment:
-      - PORT=${FRONTEND_PORT:-3050}
-    depends_on:
-      - backend
-
-  nginx:
-    image: nginx:latest
-    container_name: archeonotes_nginx
-    ports:
-      - "8090:80"
-      - "8443:443"
+      - SSL_ENABLED=${SSL_ENABLED:-false}
+      - DOMAIN_NAME=${DOMAIN_NAME:-localhost}
     volumes:
-      - ./nginx/conf.d:/etc/nginx/conf.d
-      - ./certs:/etc/ssl/certs
-      - ./certs:/etc/ssl/private
+      # Mount SSL certificates if available
+      - ${SSL_CERT_PATH:-./certs}:/etc/nginx/ssl:ro
     depends_on:
-      - frontend
       - backend
 volumes:
   postgres_data:

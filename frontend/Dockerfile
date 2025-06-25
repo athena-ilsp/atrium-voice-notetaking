@@ -1,21 +1,46 @@
-FROM node:22
+# Build stage
+FROM node:22 AS build
 
-ARG PORT=3050
-ENV PORT=${PORT}
-
-# Set working directory
 WORKDIR /app
 
 # Copy package files
 COPY app/package.json ./
-#COPY app/package-lock.json ./
+COPY app/package-lock.json* ./
+
+# Install dependencies
 RUN npm install
 
-# Copy the rest of the frontend app (node_modules is excluded via .dockerignore)
+# Copy source code
 COPY app/ ./
 
-# Expose the default Vite dev server port
-EXPOSE ${PORT}
+# Build the application
+RUN npm run build
 
-# Run the Vite dev server
-CMD ["sh", "-c", "npm run dev -- --port $PORT --host"]
+# Production stage
+FROM nginx:alpine
+
+# Copy built assets from build stage
+COPY --from=build /app/dist /usr/share/nginx/html
+
+# Create directory for nginx configurations
+RUN mkdir -p /etc/nginx/conf.d
+
+# Copy nginx configuration files
+COPY nginx.conf /etc/nginx/nginx.conf
+COPY nginx-ssl.conf /etc/nginx/nginx-ssl.conf
+
+# Create a backup of the HTTP config
+RUN cp /etc/nginx/nginx.conf /etc/nginx/nginx.conf.bak
+
+# Create ssl directory for certificates
+RUN mkdir -p /etc/nginx/ssl
+
+# Create a script to switch between HTTP and HTTPS configs
+COPY switch-config.sh /usr/local/bin/switch-config.sh
+RUN chmod +x /usr/local/bin/switch-config.sh
+
+# Expose ports
+EXPOSE 80 443
+
+# Default to HTTP configuration
+CMD ["/usr/local/bin/switch-config.sh"]

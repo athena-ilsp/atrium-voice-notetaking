@@ -1,0 +1,292 @@
+#!/bin/bash
+
+# Voice Note Taking App Setup Script
+# This script prompts for configuration options and starts the application
+
+set -e
+
+# Colors for output
+GREEN='\033[0;32m'
+YELLOW='\033[1;33m'
+RED='\033[0;31m'
+BLUE='\033[0;34m'
+NC='\033[0m' # No Color
+
+echo -e "${BLUE}🎤 Voice Note Taking App Setup${NC}"
+echo "=============================================="
+echo ""
+
+# Function to prompt for yes/no input
+prompt_yes_no() {
+    local prompt="$1"
+    local default="$2"
+    local response
+    
+    while true; do
+        if [ "$default" = "y" ]; then
+            echo -ne "${YELLOW}$prompt [Y/n]: ${NC}"
+        else
+            echo -ne "${YELLOW}$prompt [y/N]: ${NC}"
+        fi
+        
+        read -r response
+        
+        # Use default if empty response
+        if [ -z "$response" ]; then
+            response="$default"
+        fi
+        
+        case "$response" in
+            [Yy]|[Yy][Ee][Ss])
+                return 0
+                ;;
+            [Nn]|[Nn][Oo])
+                return 1
+                ;;
+            *)
+                echo -e "${RED}Please answer yes (y) or no (n).${NC}"
+                ;;
+        esac
+    done
+}
+
+# Function to prompt for input with default
+prompt_input() {
+    local prompt="$1"
+    local default="$2"
+    local response
+    
+    echo -ne "${YELLOW}$prompt [$default]: ${NC}"
+    read -r response
+    
+    if [ -z "$response" ]; then
+        echo "$default"
+    else
+        echo "$response"
+    fi
+}
+
+# Check if .env file exists and offer to load it
+if [ -f ".env" ]; then
+    if prompt_yes_no "Found existing .env file. Load previous configuration?" "y"; then
+        source .env
+        echo -e "${GREEN}✅ Loaded configuration from .env${NC}"
+    fi
+fi
+
+echo ""
+echo -e "${BLUE}📋 Configuration Setup${NC}"
+echo "----------------------"
+
+# Ask for domain name
+DOMAIN_NAME=$(prompt_input "Enter domain name (use 'localhost' for local development)" "${DOMAIN_NAME:-localhost}")
+
+# Ask if SSL should be enabled
+if prompt_yes_no "Enable SSL/TLS (HTTPS)?" "${SSL_ENABLED:-n}"; then
+    SSL_ENABLED="true"
+    
+    echo ""
+    echo -e "${YELLOW}🔒 SSL Configuration${NC}"
+    echo "-------------------"
+    
+    # Check if certificates directory exists
+    SSL_CERT_PATH=$(prompt_input "SSL certificates directory path" "${SSL_CERT_PATH:-./certs}")
+    
+    if [ ! -d "$SSL_CERT_PATH" ]; then
+        echo -e "${YELLOW}⚠️  SSL certificate directory does not exist: $SSL_CERT_PATH${NC}"
+        if prompt_yes_no "Create directory?" "y"; then
+            mkdir -p "$SSL_CERT_PATH"
+            echo -e "${GREEN}✅ Created directory: $SSL_CERT_PATH${NC}"
+        fi
+    fi
+    
+    # Check for certificate files
+    if [ ! -f "$SSL_CERT_PATH/fullchain.pem" ] || [ ! -f "$SSL_CERT_PATH/privkey.pem" ]; then
+        echo -e "${RED}❌ SSL certificate files not found in $SSL_CERT_PATH${NC}"
+        echo "Required files:"
+        echo "  - fullchain.pem (or certificate.pem)"
+        echo "  - privkey.pem (or private.key)"
+        echo ""
+        echo -e "${YELLOW}💡 Options to obtain SSL certificates:${NC}"
+        echo "   1. Use our Let's Encrypt automation script: sudo ./scripts/ssl-setup.sh"
+        echo "   2. Manually place certificates in $SSL_CERT_PATH"
+        echo "   3. Use existing certificates from /etc/letsencrypt/live/your-domain/"
+        echo ""
+        
+        if prompt_yes_no "Would you like to run the Let's Encrypt automation script now?" "y"; then
+            if [ "$DOMAIN_NAME" = "localhost" ]; then
+                echo -e "${RED}❌ Cannot use Let's Encrypt with localhost${NC}"
+                echo "Please use a real domain name or provide existing certificates"
+                if prompt_yes_no "Continue without SSL?" "n"; then
+                    SSL_ENABLED="false"
+                else
+                    echo -e "${RED}Setup cancelled.${NC}"
+                    exit 1
+                fi
+            else
+                SSL_EMAIL=$(prompt_input "Email address for Let's Encrypt" "${SSL_EMAIL:-}")
+                if [ -z "$SSL_EMAIL" ]; then
+                    echo -e "${RED}Email is required for Let's Encrypt${NC}"
+                    exit 1
+                fi
+                
+                echo -e "${YELLOW}🔄 Running Let's Encrypt setup...${NC}"
+                echo "This will run: sudo ./scripts/ssl-setup.sh -d $DOMAIN_NAME -e $SSL_EMAIL"
+                
+                if [ -f "./scripts/ssl-setup.sh" ]; then
+                    sudo bash ./scripts/ssl-setup.sh -d "$DOMAIN_NAME" -e "$SSL_EMAIL"
+                    if [ $? -eq 0 ]; then
+                        echo -e "${GREEN}✅ SSL certificates obtained successfully!${NC}"
+                    else
+                        echo -e "${RED}❌ SSL setup failed${NC}"
+                        if prompt_yes_no "Continue without SSL?" "n"; then
+                            SSL_ENABLED="false"
+                        else
+                            exit 1
+                        fi
+                    fi
+                else
+                    echo -e "${RED}❌ SSL setup script not found at ./scripts/ssl-setup.sh${NC}"
+                    if prompt_yes_no "Continue anyway? (SSL will fail to start)" "n"; then
+                        echo -e "${YELLOW}⚠️  Continuing with missing certificates...${NC}"
+                    else
+                        echo -e "${RED}Setup cancelled. Please add SSL certificates and try again.${NC}"
+                        exit 1
+                    fi
+                fi
+            fi
+        else
+            if prompt_yes_no "Continue anyway? (SSL will fail to start)" "n"; then
+                echo -e "${YELLOW}⚠️  Continuing with missing certificates...${NC}"
+            else
+                echo -e "${RED}Setup cancelled. Please add SSL certificates and try again.${NC}"
+                exit 1
+            fi
+        fi
+    else
+        echo -e "${GREEN}✅ SSL certificates found${NC}"
+    fi
+    
+    if [ "$SSL_ENABLED" = "true" ]; then
+        FRONTEND_HTTPS_PORT=$(prompt_input "HTTPS port for frontend" "${FRONTEND_HTTPS_PORT:-8443}")
+    fi
+else
+    SSL_ENABLED="false"
+fi
+
+# Ask for HTTP port
+FRONTEND_HTTP_PORT=$(prompt_input "HTTP port for frontend" "${FRONTEND_HTTP_PORT:-8080}")
+
+# Ask for backend port
+SERVER_PORT=$(prompt_input "Backend server port" "${SERVER_PORT:-9500}")
+
+# Ask for database configuration
+echo ""
+echo -e "${BLUE}🗄️  Database Configuration${NC}"
+echo "-------------------------"
+POSTGRES_PORT=$(prompt_input "PostgreSQL port" "${POSTGRES_PORT:-6432}")
+
+# Save configuration to .env file
+echo ""
+echo -e "${BLUE}💾 Saving Configuration${NC}"
+echo "----------------------"
+
+cat > .env << EOF
+# Frontend Configuration
+SSL_ENABLED=$SSL_ENABLED
+DOMAIN_NAME=$DOMAIN_NAME
+FRONTEND_HTTP_PORT=$FRONTEND_HTTP_PORT
+EOF
+
+if [ "$SSL_ENABLED" = "true" ]; then
+    cat >> .env << EOF
+FRONTEND_HTTPS_PORT=$FRONTEND_HTTPS_PORT
+SSL_CERT_PATH=$SSL_CERT_PATH
+EOF
+fi
+
+cat >> .env << EOF
+
+# Backend Configuration
+SERVER_PORT=$SERVER_PORT
+SERVER_HOST=0.0.0.0
+
+# Database Configuration
+POSTGRES_PORT=$POSTGRES_PORT
+POSTGRES_USER=archeonotes
+POSTGRES_PASSWORD=secret
+POSTGRES_DB=archeonotes
+DATABASE_NAME=archeonotes.db
+EOF
+
+echo -e "${GREEN}✅ Configuration saved to .env${NC}"
+
+# Display configuration summary
+echo ""
+echo -e "${BLUE}📋 Configuration Summary${NC}"
+echo "========================"
+echo -e "Domain: ${GREEN}$DOMAIN_NAME${NC}"
+echo -e "SSL/TLS: ${GREEN}$SSL_ENABLED${NC}"
+echo -e "Frontend HTTP port: ${GREEN}$FRONTEND_HTTP_PORT${NC}"
+if [ "$SSL_ENABLED" = "true" ]; then
+    echo -e "Frontend HTTPS port: ${GREEN}$FRONTEND_HTTPS_PORT${NC}"
+    echo -e "SSL certificates path: ${GREEN}$SSL_CERT_PATH${NC}"
+fi
+echo -e "Backend port: ${GREEN}$SERVER_PORT${NC}"
+echo -e "PostgreSQL port: ${GREEN}$POSTGRES_PORT${NC}"
+echo ""
+
+# Ask if user wants to start the application
+if prompt_yes_no "Start the application now?" "y"; then
+    echo ""
+    echo -e "${BLUE}🚀 Starting Application${NC}"
+    echo "======================"
+    
+    echo -e "${YELLOW}Running: docker compose up --build -d${NC}"
+    
+    # Export environment variables and start docker compose
+    export SSL_ENABLED DOMAIN_NAME FRONTEND_HTTP_PORT SERVER_PORT POSTGRES_PORT
+    export POSTGRES_USER=archeonotes POSTGRES_PASSWORD=secret POSTGRES_DB=archeonotes DATABASE_NAME=archeonotes.db SERVER_HOST=0.0.0.0
+    
+    if [ "$SSL_ENABLED" = "true" ]; then
+        export FRONTEND_HTTPS_PORT SSL_CERT_PATH
+    fi
+    
+    docker compose up --build -d
+    
+    echo ""
+    echo -e "${GREEN}🎉 Application started successfully!${NC}"
+    echo "=================================="
+    
+    if [ "$SSL_ENABLED" = "true" ]; then
+        if [ "$DOMAIN_NAME" = "localhost" ]; then
+            echo -e "${GREEN}✅ Frontend (HTTPS): https://localhost:$FRONTEND_HTTPS_PORT${NC}"
+            echo -e "${GREEN}✅ Frontend (HTTP): http://localhost:$FRONTEND_HTTP_PORT (redirects to HTTPS)${NC}"
+        else
+            echo -e "${GREEN}✅ Frontend (HTTPS): https://$DOMAIN_NAME:$FRONTEND_HTTPS_PORT${NC}"
+            echo -e "${GREEN}✅ Frontend (HTTP): http://$DOMAIN_NAME:$FRONTEND_HTTP_PORT (redirects to HTTPS)${NC}"
+        fi
+    else
+        if [ "$DOMAIN_NAME" = "localhost" ]; then
+            echo -e "${GREEN}✅ Frontend: http://localhost:$FRONTEND_HTTP_PORT${NC}"
+        else
+            echo -e "${GREEN}✅ Frontend: http://$DOMAIN_NAME:$FRONTEND_HTTP_PORT${NC}"
+        fi
+    fi
+    
+    echo -e "${GREEN}✅ Backend API: http://localhost:$SERVER_PORT${NC}"
+    echo -e "${GREEN}✅ PostgreSQL: localhost:$POSTGRES_PORT${NC}"
+    echo ""
+    echo -e "${YELLOW}📋 Useful commands:${NC}"
+    echo "  docker compose logs -f          # View logs"
+    echo "  docker compose down             # Stop application"
+    echo "  docker compose up --build -d    # Restart with rebuild"
+    
+else
+    echo ""
+    echo -e "${YELLOW}⏸️  Setup complete. To start the application later, run:${NC}"
+    echo "   source .env && docker compose up --build -d"
+fi
+
+echo ""
+echo -e "${GREEN}✨ Setup complete!${NC}" 
