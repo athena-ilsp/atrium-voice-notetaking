@@ -96,6 +96,8 @@ frontend_origins = [
     "http://127.0.0.1:8080",
     "https://localhost:8443",
     "https://127.0.0.1:8443",
+    "http://localhost:80",
+    "http://127.0.0.1:80",
 ]
 
 # Add production domain origins if DOMAIN_NAME is set
