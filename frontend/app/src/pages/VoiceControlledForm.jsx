@@ -654,6 +654,7 @@ export default function VoiceControlledForm() {
               : "This context sheet has an audio recording attached, but only the creator can play it."}
           </p>
           {canEdit ? (
+            <>
             <audio
               controls
               src={existingRecordingUrl}
@@ -664,6 +665,16 @@ export default function VoiceControlledForm() {
                 // setSubmitError("Failed to load the audio recording. Please try refreshing the page.");
               }}
             />
+
+            <a href={existingRecordingUrl}                
+              download
+             className="mt-2 bg-gray-100 border border-gray-300 text-black px-3 py-1 rounded text-sm shadow-sm hover:bg-gray-200 inline-flex items-center gap-1"
+            >
+              ⬇️ Download Audio
+
+            </a>
+            </>
+
           ) : (
             <div className="bg-gray-200 p-3 rounded text-center text-gray-600">
               Audio playback restricted to the creator
