@@ -154,6 +154,116 @@ sudo /usr/local/bin/renew-voice-app-ssl.sh
 
 # Monitor SSL renewal logs
 tail -f /var/log/letsencrypt-renewal.log
+
+# Backup operations (see Backup & Restore section)
+./backup-restore.sh backup              # Create timestamped backup
+./backup-restore.sh backup before-upgrade # Create named backup
+./backup-restore.sh list                 # List available backups
+./backup-restore.sh restore backup_name  # Restore from backup
+./backup-restore.sh cleanup             # Remove old backups
+```
+
+## Backup & Restore
+
+The application includes a comprehensive backup and restore system for data protection.
+
+### Using the Backup Script
+
+The `backup-restore.sh` script provides easy backup and restore operations:
+
+```bash
+# Create a backup (with timestamp)
+./backup-restore.sh backup
+
+# Create a named backup (e.g., before updates)
+./backup-restore.sh backup before-upgrade
+
+# List all available backups
+./backup-restore.sh list
+
+# Restore from a specific backup
+./backup-restore.sh restore 20231225_120000
+
+# Clean up old backups (older than 30 days)
+./backup-restore.sh cleanup
+```
+
+### What Gets Backed Up
+
+The script creates three types of backups:
+
+1. **Database Backup**: PostgreSQL dump (`.sql` file)
+2. **Files Backup**: Uploaded files from `backend/uploads/` (`.tar.gz` file)
+3. **Volume Backup**: Raw Docker volume backup (`.tar.gz` file)
+
+### Automated Backups (Recommended for Production)
+
+Set up automated daily backups using cron jobs:
+
+```bash
+# Edit crontab
+crontab -e
+
+# Add these lines for automated backups:
+
+# Daily backup at 2:00 AM
+0 2 * * * cd /path/to/voice-note-taking-app && ./backup-restore.sh backup >/dev/null 2>&1
+
+# Weekly cleanup at 3:00 AM on Sundays (removes backups older than 30 days)
+0 3 * * 0 cd /path/to/voice-note-taking-app && ./backup-restore.sh cleanup >/dev/null 2>&1
+
+# Optional: Monthly named backup on 1st of each month at 1:00 AM
+0 1 1 * * cd /path/to/voice-note-taking-app && ./backup-restore.sh backup monthly-$(date +\%Y\%m) >/dev/null 2>&1
+```
+
+**Example with logging:**
+
+```bash
+# Add these lines to crontab for backups with logging:
+
+# Daily backup at 2:00 AM with logging
+0 2 * * * cd /path/to/voice-note-taking-app && ./backup-restore.sh backup >> /var/log/voice-app-backup.log 2>&1
+
+# Weekly cleanup with logging
+0 3 * * 0 cd /path/to/voice-note-taking-app && ./backup-restore.sh cleanup >> /var/log/voice-app-backup.log 2>&1
+```
+
+### Backup Storage
+
+- **Location**: All backups are stored in the `./backups/` directory
+- **Naming**: Files are named with timestamps (e.g., `db_backup_20231225_120000.sql`)
+- **Retention**: Automated cleanup removes backups older than 30 days
+- **Size**: Backup sizes are displayed when created and listed
+
+### Restore Process
+
+When restoring:
+
+1. **Safety Check**: The script asks for confirmation before overwriting existing data
+2. **Database**: Drops and recreates the database, then imports the backup
+3. **Files**: Replaces the uploads directory with backed-up files
+4. **Restart**: Automatically restarts Docker containers after restore
+
+### Backup Best Practices
+
+1. **Test Restores**: Regularly test backup restoration in a staging environment
+2. **Off-site Storage**: Copy important backups to off-site storage (AWS S3, etc.)
+3. **Monitor Space**: Monitor disk space in the backups directory
+4. **Pre-Update Backups**: Always create a backup before system updates
+5. **Documentation**: Keep notes about what each named backup contains
+
+### Manual Backup Commands
+
+If you prefer manual database operations:
+
+```bash
+# Manual database backup
+docker compose exec -T db pg_dump -U archeonotes -d archeonotes > manual_backup.sql
+
+# Manual database restore
+docker compose exec -T db psql -U archeonotes -d postgres -c "DROP DATABASE IF EXISTS archeonotes;"
+docker compose exec -T db psql -U archeonotes -d postgres -c "CREATE DATABASE archeonotes;"
+docker compose exec -T db psql -U archeonotes -d archeonotes < manual_backup.sql
 ```
 
 ## Troubleshooting
@@ -210,7 +320,7 @@ If the Docker build fails:
 
 ### Monitoring & Maintenance
 - **Monitoring**: Add monitoring and logging for production deployments
-- **Backups**: Set up database backups for PostgreSQL
+- **Backups**: Set up database backups for PostgreSQL (see Backup & Restore section)
 - **SSL Monitoring**: Monitor SSL certificate expiration (auto-renewal should handle this)
 - **Health Checks**: Use the `/health` endpoint for monitoring
 - **Log Rotation**: Configure log rotation for Docker logs

@@ -91,12 +91,24 @@ frontend_origins = [
     "http://asimov.athenarc.gr:3050",
     "http://localhost:3050",
     "http://127.0.0.1:3050",
-    # New Docker deployment ports
+    # Docker development ports
     "http://localhost:8080",
     "http://127.0.0.1:8080",
     "https://localhost:8443",
     "https://127.0.0.1:8443",
 ]
+
+# Add production domain origins if DOMAIN_NAME is set
+domain_name = os.getenv('DOMAIN_NAME')
+if domain_name and domain_name != 'localhost':
+    # Production domain with standard ports (80 -> 443 redirect, 443 for HTTPS)
+    frontend_origins.extend([
+        f"https://{domain_name}",  # Standard HTTPS port 443
+        f"http://{domain_name}",   # Standard HTTP port 80 (redirects to HTTPS)
+        # Include custom ports for flexibility (if using non-standard setup)
+        f"https://{domain_name}:8443",
+        f"http://{domain_name}:8080",
+    ])
 
 app.add_middleware(
     CORSMiddleware,
