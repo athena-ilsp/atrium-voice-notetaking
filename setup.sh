@@ -56,7 +56,7 @@ prompt_input() {
     local default="$2"
     local response
     
-    echo -ne "${YELLOW}$prompt [$default]: ${NC}"
+    echo -ne "${YELLOW}$prompt [$default]: ${NC}" >&2
     read -r response
     
     if [ -z "$response" ]; then
