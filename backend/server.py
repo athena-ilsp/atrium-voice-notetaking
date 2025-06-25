@@ -91,6 +91,11 @@ frontend_origins = [
     "http://asimov.athenarc.gr:3050",
     "http://localhost:3050",
     "http://127.0.0.1:3050",
+    # New Docker deployment ports
+    "http://localhost:8080",
+    "http://127.0.0.1:8080",
+    "https://localhost:8443",
+    "https://127.0.0.1:8443",
 ]
 
 app.add_middleware(
