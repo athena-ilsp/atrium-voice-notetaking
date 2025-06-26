@@ -281,7 +281,7 @@ export default function VoiceControlledForm() {
 
   const updateField = useCallback((text) => {
     console.log("Spoken text:", text);
-    if (text.length === 0 || ["next field", "previous field", "clear field", "clearfield", "submit form"].includes(text.toLowerCase())) return; // Ignore command words
+    if (text.length === 0 || ["next input", "previous input", "clear input", "clearinput", "submit form"].includes(text.toLowerCase())) return; // Ignore command words
 
     // Replace special words with symbols
     const processedText = text
