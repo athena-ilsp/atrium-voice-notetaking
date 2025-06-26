@@ -715,9 +715,9 @@ export default function VoiceControlledForm() {
           <div className="mt-4 bg-yellow-50 p-3 rounded-md border border-yellow-200">
             <p className="text-sm text-gray-700 font-medium">Voice Commands:</p>
             <ul className="list-none pl-5 text-sm text-gray-600 mt-1">
-              <li>"next field" - Move to the next input</li>
-              <li>"previous field" - Move to the previous input</li>
-              <li>"clearfield" - Clear the current field</li>
+              <li>"next input" - Move to the next input</li>
+              <li>"previous input" - Move to the previous input</li>
+              <li>"clear input" - Clear the current field</li>
               <li>"submit form" - Submit the form</li>
             </ul>
           </div>
