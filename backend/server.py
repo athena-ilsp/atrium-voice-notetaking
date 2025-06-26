@@ -98,6 +98,8 @@ frontend_origins = [
     "https://127.0.0.1:8443",
     "http://localhost:80",
     "http://127.0.0.1:80",
+    "https://apps.ilsp.gr",
+    "https://borges.ilsp.gr:4000",
 ]
 
 # Add production domain origins if DOMAIN_NAME is set

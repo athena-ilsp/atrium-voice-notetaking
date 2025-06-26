@@ -3,21 +3,23 @@ services:
     build: ./backend
     container_name: archeonotes_backend
     ports:
-      - "${SERVER_PORT:-9500}:${SERVER_PORT:-9500}"
+      - "${SERVER_PORT:-9501}:${SERVER_PORT:-9501}"
     command: [
         "sh",
         "-c",
-        "chmod +x ./wait_for_db.sh && dos2unix ./wait_for_db.sh && ./wait_for_db.sh db:5432 -- uvicorn server:app --host ${SERVER_HOST:-0.0.0.0} --port ${SERVER_PORT:-9500}"
+        #"chmod +x ./wait_for_db.sh && dos2unix ./wait_for_db.sh && ./wait_for_db.sh db:5432 -- uvicorn server:app --host ${SERVER_HOST:-0.0.0.0} --port ${SERVER_PORT:-9500}"
+        "chmod +x ./wait_for_db.sh && ./wait_for_db.sh db:${POSTGRES_PORT:-5432} -- uvicorn server:app --host ${SERVER_HOST:-0.0.0.0} --port ${SERVER_PORT:-9501}"
       ]
     volumes:
       - ./backend:/app
     environment:
       - SERVER_HOST=${SERVER_HOST:-0.0.0.0}
-      - SERVER_PORT=${SERVER_PORT:-9500}
+      - SERVER_PORT=${SERVER_PORT:-9501}
       - DATABASE_NAME=${DATABASE_NAME:-archeonotes.db}
       - POSTGRES_PORT=5432
     depends_on:
       - db
+    restart: always
 
   db:
     image: postgres:latest
@@ -30,21 +32,30 @@ services:
     ports:
       - "${POSTGRES_PORT:-6432}:5432"
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - ./postgres_data:/var/lib/postgresql/data
 
-  frontend:
-    build: ./frontend
-    container_name: archeonotes_frontend
-    ports:
-      - "${FRONTEND_HTTP_PORT:-8080}:80"
-      - "${FRONTEND_HTTPS_PORT:-8443}:443"
-    environment:
-      - SSL_ENABLED=${SSL_ENABLED:-false}
-      - DOMAIN_NAME=${DOMAIN_NAME:-localhost}
-    volumes:
-      # Mount SSL certificates if available
-      - ${SSL_CERT_PATH:-./certs}:/etc/nginx/ssl:ro
-    depends_on:
-      - backend
-volumes:
-  postgres_data:
+        #   frontend:
+        #     build: ./frontend
+        #     container_name: archeonotes_frontend
+        #     ports:
+        #       - "${FRONTEND_PORT:-3050}:3050"
+        #     environment:
+        #       - PORT=${FRONTEND_PORT:-3050}
+        #     depends_on:
+        #       - backend
+        # 
+        #   nginx:
+        #     image: nginx:latest
+        #     container_name: archeonotes_nginx
+        #     ports:
+        #       - "8090:80"
+        #       - "8443:443"
+        #     volumes:
+        #       - ./nginx/conf.d:/etc/nginx/conf.d
+        #       - ./certs:/etc/ssl/certs
+        #       - ./certs:/etc/ssl/private
+        #     depends_on:
+        #       - frontend
+        #       - backend
+        # volumes:
+        #   postgres_data:
