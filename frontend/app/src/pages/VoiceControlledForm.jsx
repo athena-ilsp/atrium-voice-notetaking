@@ -1,30 +1,31 @@
 import React, { useState, useRef, useEffect, useCallback, useMemo } from "react";
-import SpeechRecognition, { useSpeechRecognition } from "react-speech-recognition";
-import { useFormContext } from "../context/FormContext";
+import { useWebSocketASR } from "../hooks/useWebSocketASR";
+
 import { useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
-import { useUnsavedChangesWarning } from "../hooks/useUnsavedChangesWarning";
+
 import { useRegisterUnsavedChanges } from "../components/NavLinkWithWarning";
 // Audio recording
 //import { useAudioRecorder } from "../hooks/useAudioRecorder";
 import { useAudioRecorder } from "../hooks/useAudioRecorder1";
 import { v4 as uuidv4 } from "uuid";
-import { Mic } from 'lucide-react';
+import { Mic, MicOff, Play, Pause, RotateCcw, Volume2, Headphones } from 'lucide-react';
 import { useBlocker } from '../hooks/useBlocker';
 import { Loader } from 'lucide-react';  // Import Loader icon
 import { Switch } from '@headlessui/react';
+import { authenticatedFetch, authenticatedFetchJson } from '../utils/api';
+import ExportCsvButton from '../hooks/ExportCsvButton';
 
 export default function VoiceControlledForm() {
-  const [formData, setFormData] = useState({ title: '', description: '' });
-  const [initialFormData, setInitialFormData] = useState({ title: '', description: '' });
+  const [formData, setFormData] = useState({ title: '', description: '', interpretation: '' });
+  const [initialFormData, setInitialFormData] = useState({ title: '', description: '', interpretation: '' });
   const [focusedField, setFocusedField] = useState('title');
   const [browserSupported, setBrowserSupported] = useState(true);
-  const [cursorPositions, setCursorPositions] = useState({ title: 0, description: 0 });
+  const [cursorPositions, setCursorPositions] = useState({ title: 0, description: 0, interpretation: 0 });
   const [submitted, setSubmitted] = useState(false);
   const [formModified, setFormModified] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
   const [recordingEnabled, setRecordingEnabled] = useState(true);
-  const [isListening, setIsListening] = useState(false);
   const [isStopping, setIsStopping] = useState(false);
   const [submitError, setSubmitError] = useState('');
   const [isEditMode, setIsEditMode] = useState(false);
@@ -32,9 +33,8 @@ export default function VoiceControlledForm() {
   const [canEdit, setCanEdit] = useState(false);
   const [existingRecordingUrl, setExistingRecordingUrl] = useState(null);
 
-  const { addFormSubmission } = useFormContext();
   const navigate = useNavigate();
-  const { isAuthenticated, user } = useAuth();
+  const { user, logout } = useAuth();
   const { id } = useParams(); // Get the form ID from URL parameters
 
   // Define hasUnsavedChanges condition - only if editable AND actually changed
@@ -42,7 +42,7 @@ export default function VoiceControlledForm() {
     canEdit && // Only consider changes if the user can edit
     formModified && // Form has been modified
     !submitted && // Not already submitted
-    (formData.title !== initialFormData.title || formData.description !== initialFormData.description); // Actual change from initial state
+    (formData.title !== initialFormData.title || formData.description !== initialFormData.description || formData.interpretation !== initialFormData.interpretation); // Actual change from initial state
 
   // Register with the UnsavedChangesProvider (for NavLinkWithWarning)
   useRegisterUnsavedChanges('voice-form', hasUnsavedChanges);
@@ -51,14 +51,14 @@ export default function VoiceControlledForm() {
 
   // Audio recording
   const userId = user?.id || 0; // Use actual user ID from Auth context
-  console.log('Current user ID:', userId);
-  const [recordingSessionId, setRecordingSessionId] = useState(() => {
+  //console.log('Current user ID:', userId);
+  const recordingSessionId = (() => {
     const existing = localStorage.getItem("session_id");
     if (existing) return existing;
     const newId = `${new Date().toISOString().replace(/[-:]/g, "_")}_${uuidv4()}`;
     localStorage.setItem("session_id", newId);
     return newId;
-  });
+  })();
 
   const { audioURL, startRecording, stopRecording, getAudioBlob } = useAudioRecorder(userId, recordingSessionId);
 
@@ -71,18 +71,7 @@ export default function VoiceControlledForm() {
       const fetchFormData = async () => {
         try {
           const apiBase = import.meta.env.VITE_API_BASE_URL;
-          const token = localStorage.getItem('token');
-          const response = await fetch(`${apiBase}/context-sheets/${id}`, {
-            headers: {
-              'Authorization': token,
-            },
-          });
-
-          if (!response.ok) {
-            throw new Error('Failed to fetch form data');
-          }
-
-          const data = await response.json();
+          const data = await authenticatedFetchJson(`${apiBase}/context-sheets/${id}`, {}, logout);
           console.log('Fetched form data:', data);
 
           // Use the can_edit flag from the API response
@@ -91,6 +80,7 @@ export default function VoiceControlledForm() {
           const loadedFormData = {
             title: data.title || '',
             description: data.description || '',
+            interpretation: data.interpretation || '',
           };
 
           // Set both current and initial form data
@@ -108,11 +98,7 @@ export default function VoiceControlledForm() {
               // Try to preload the audio with authorization headers
               const fetchAudio = async () => {
                 try {
-                  const audioResponse = await fetch(`${apiBase}/recordings/${recordingFilename}`, {
-                    headers: {
-                      'Authorization': token,
-                    },
-                  });
+                  const audioResponse = await authenticatedFetch(`${apiBase}/recordings/${recordingFilename}`, {}, logout);
 
                   if (!audioResponse.ok) {
                     if (audioResponse.status === 403) {
@@ -158,23 +144,12 @@ export default function VoiceControlledForm() {
   const fieldRefs = {
     title: useRef(null),
     description: useRef(null),
+    interpretation: useRef(null),
   };
 
-  // Create an object for speech recognition with separate callback references
-  const resetTranscriptRef = useRef();
-
-  // Make a temporary version for use before the hook is called
-  const tempResetTranscript = useCallback(() => {
-    if (resetTranscriptRef.current) {
-      resetTranscriptRef.current();
-    }
-  }, []);
-
   useEffect(() => {
-    // Check browser support on component mount
-    if (!SpeechRecognition.browserSupportsSpeechRecognition()) {
-      setBrowserSupported(false);
-    }
+    // WebSocket ASR doesn't depend on browser support for speech recognition
+    setBrowserSupported(true);
   }, []);
 
   // Track form changes to detect unsaved work
@@ -203,13 +178,12 @@ export default function VoiceControlledForm() {
     if (e) e.preventDefault();
     setSubmitError('');
     const apiBase = import.meta.env.VITE_API_BASE_URL;
-    const token = localStorage.getItem('token');
     try {
       let body;
-      let headers = { 'Authorization': token };
       body = new FormData();
       body.append('title', formData.title);
       body.append('description', formData.description);
+      body.append('interpretation', formData.interpretation);
       // TODO: if isRecording first to get the audio blob
       // then stop the recording, this populates the audio url
       // and then send everything as multipart/form-data
@@ -255,11 +229,10 @@ export default function VoiceControlledForm() {
       const method = isEditMode ? 'PUT' : 'POST';
 
       // Do not set Content-Type, browser will set it with boundary
-      const response = await fetch(endpoint, {
+      const response = await authenticatedFetch(endpoint, {
         method,
-        headers,
         body,
-      });
+      }, logout);
 
       if (!response.ok) throw new Error('Failed to submit form');
 
@@ -267,16 +240,17 @@ export default function VoiceControlledForm() {
       setFormModified(false);
 
       setTimeout(() => {
-        if (isEditMode) {
-          // Return to the forms list
-          navigate('/');
-        } else {
-          // Clear the form for a new entry
-          setFormData({ title: '', description: '' });
-          setCursorPositions({ title: 0, description: 0 });
-          setSubmitted(false);
-        }
-      }, 3000);
+        navigate('/');
+        // if (isEditMode) {
+        //   // Return to the forms list
+        //   navigate('/');
+        // } else {
+        //   // Clear the form for a new entry
+        //   setFormData({ title: '', description: '' });
+        //   setCursorPositions({ title: 0, description: 0 });
+        //   setSubmitted(false);
+        // }
+      }, 2000);
     } catch (err) {
       setSubmitError('Submission failed: ' + err.message);
     }
@@ -290,7 +264,8 @@ export default function VoiceControlledForm() {
     const updatedFormData = { ...formData, [field]: value };
     const hasChanged =
       updatedFormData.title !== initialFormData.title ||
-      updatedFormData.description !== initialFormData.description;
+      updatedFormData.description !== initialFormData.description ||
+      updatedFormData.interpretation !== initialFormData.interpretation;
 
     setFormModified(hasChanged);
   }, [formData, initialFormData]);
@@ -339,19 +314,29 @@ export default function VoiceControlledForm() {
     });
   }, [focusedField, cursorPositions]);
 
+  // Store stopWebSocketListening in a ref to avoid circular dependency
+  const stopListeningRef = useRef();
+
+  // Handle submit form command
+  const handleSubmitCommand = useCallback(() => {
+    // Stop listening first to prevent interference
+    if (stopListeningRef.current) {
+      stopListeningRef.current();
+    }
+    handleSubmit();
+  }, [handleSubmit]);
+
   // Memoize the commands array to prevent unnecessary re-renders
   const commands = useMemo(() => [
     {
       command: "next field",  // επόμενο
       callback: () => {
-        tempResetTranscript(); // prevent updating the field with the command word
         moveFocus(1)
       },
     },
     {
       command: "previous field", // προηγούμενο
       callback: () => {
-        tempResetTranscript();
         moveFocus(-1)
       },
     },
@@ -361,52 +346,58 @@ export default function VoiceControlledForm() {
     },
     {
       command: "submit form", // υποβολή
-      callback: () => {
-        handleSubmit();
-      },
+      callback: handleSubmitCommand,
     },
     {
       command: "*", // Capture any spoken text
       callback: (spokenText) => updateField(spokenText),
     },
-  ], [moveFocus, clearField, handleSubmit, updateField, tempResetTranscript]);
+  ], [moveFocus, clearField, updateField, handleSubmitCommand]);
 
-  const { transcript, listening, resetTranscript } = useSpeechRecognition({ commands });
+  const { 
+    transcript, 
+    listening, 
+    startListening: startWebSocketListening, 
+    stopListening: stopWebSocketListening
+  } = useWebSocketASR({ commands });
 
-  // Store the resetTranscript function in the ref
+  // Store the stopWebSocketListening function in the ref
   useEffect(() => {
-    resetTranscriptRef.current = resetTranscript;
-  }, [resetTranscript]);
+    stopListeningRef.current = stopWebSocketListening;
+  }, [stopWebSocketListening]);
 
   // Handler for listening toggle
   const handleListeningToggle = async () => {
-    if (isListening) {
+    if (listening) {
       setIsStopping(true);
-      SpeechRecognition.stopListening();
-      setIsListening(false);
+      // Flush remaining text before stopping (will be handled by stopListening)
+      stopWebSocketListening();
       if (recordingEnabled && isRecording) {
         await stopRecording();
         setIsRecording(false);
       }
       setIsStopping(false);
     } else {
-      SpeechRecognition.startListening({ continuous: true });
-      setIsListening(true);
+      try {
+        await startWebSocketListening();
       if (recordingEnabled && !isRecording) {
         startRecording();
         setIsRecording(true);
+        }
+      } catch (error) {
+        console.error("Failed to start WebSocket ASR:", error);
       }
     }
   };
 
   // If listening is stopped by other means, also stop recording if enabled
   useEffect(() => {
-    if (!isListening && isRecording) {
+    if (!listening && isRecording) {
       stopRecording();
       setIsRecording(false);
     }
     // eslint-disable-next-line
-  }, [isListening]);
+  }, [listening]);
 
   if (!browserSupported) {
     return (
@@ -485,10 +476,10 @@ export default function VoiceControlledForm() {
               type="button"
               onClick={handleListeningToggle}
               disabled={isStopping}
-              className={`w-16 h-16 flex items-center justify-center rounded-full p-0 focus:outline-none focus:ring-2 transition-colors duration-200 ${isListening ? 'bg-green-600 text-white' : 'bg-gray-300 text-gray-700 hover:bg-gray-400'
+              className={`w-16 h-16 flex items-center justify-center rounded-full p-0 focus:outline-none focus:ring-2 transition-colors duration-200 ${listening ? 'bg-green-600 text-white' : 'bg-gray-300 text-gray-700 hover:bg-gray-400'
                 } ${isStopping ? 'opacity-50 cursor-not-allowed' : ''}`}
-              aria-pressed={isListening}
-              aria-label={isListening ? 'Stop Listening' : 'Start Listening'}
+              aria-pressed={listening}
+              aria-label={listening ? 'Stop Listening' : 'Start Listening'}
             >
               <Mic size={46} />
             </button>
@@ -573,6 +564,33 @@ export default function VoiceControlledForm() {
           />
         </div>
 
+        <div className="mb-4">
+          <label
+            htmlFor="interpretation"
+            className={`block text-gray-700 mb-2 ${focusedField === 'interpretation' ? 'font-bold text-blue-600' : ''}`}
+          >
+            Interpretation
+          </label>
+          <textarea
+            id="interpretation"
+            ref={fieldRefs.interpretation}
+            value={formData.interpretation}
+            onChange={(e) => handleInputChange(e, 'interpretation')}
+            onFocus={() => setFocusedField('interpretation')}
+            onSelect={(e) => handleCursorPosition(e, 'interpretation')}
+            onKeyUp={(e) => handleCursorPosition(e, 'interpretation')}
+            onMouseUp={(e) => handleCursorPosition(e, 'interpretation')}
+            onClick={(e) => handleCursorPosition(e, 'interpretation')}
+            disabled={isEditMode && !canEdit} // Disable if in view-only mode
+            rows={6}
+            className={`w-full px-3 py-2 border ${focusedField === 'interpretation'
+                ? 'border-blue-500 ring-2 ring-blue-200'
+                : 'border-gray-300'
+              } rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 ${isEditMode && !canEdit ? 'bg-gray-100' : ''
+              }`}
+          />
+        </div>
+
         <button
           type="submit"
           disabled={isEditMode && !canEdit} // Disable if in view-only mode
@@ -583,13 +601,46 @@ export default function VoiceControlledForm() {
         </button>
 
         {isEditMode && (
-          <button
-            type="button"
-            onClick={() => navigate('/')}
-            className="bg-gray-500 text-white px-4 py-2 rounded-md hover:bg-gray-600 focus:outline-none focus:ring-2 focus:ring-gray-500"
-          >
-            Cancel
-          </button>
+          <>
+            <button
+              type="button"
+              onClick={() => navigate('/')}
+              className="bg-gray-500 text-white px-4 py-2 rounded-md hover:bg-gray-600 focus:outline-none focus:ring-2 focus:ring-gray-500 mr-2"
+            >
+              Cancel
+            </button>
+
+            {canEdit && (
+              <button
+                type="button"
+                onClick={async () => {
+                  const confirmed = window.confirm("Are you sure you want to delete this?");
+                  if (!confirmed) return;
+
+                  try {
+                    const apiBase = import.meta.env.VITE_API_BASE_URL;
+                    const response = await authenticatedFetch(`${apiBase}/context-sheets/${id}`, {
+                      method: 'DELETE'
+                    }, logout);
+
+                    if (!response.ok) {
+                      throw new Error(`Server error: ${response.status}`);
+                    }
+
+                    // Navigate back to main page after successful deletion
+                    navigate('/');
+                  } catch (error) {
+                    console.error('API call failed:', error);
+                    alert('Failed to delete. Please try again.');
+                  }
+                }}
+                className="bg-red-500 text-white px-4 py-2 rounded-md hover:bg-red-600 focus:outline-none focus:ring-2 focus:ring-red-500 mr-2"
+              >
+                Delete
+              </button>
+            )}
+            <ExportCsvButton sheetId={id} />
+          </>
         )}
       </form>
 
@@ -603,6 +654,7 @@ export default function VoiceControlledForm() {
               : "This context sheet has an audio recording attached, but only the creator can play it."}
           </p>
           {canEdit ? (
+            <>
             <audio
               controls
               src={existingRecordingUrl}
@@ -613,6 +665,16 @@ export default function VoiceControlledForm() {
                 // setSubmitError("Failed to load the audio recording. Please try refreshing the page.");
               }}
             />
+
+            <a href={existingRecordingUrl}                
+              download
+             className="mt-2 bg-gray-100 border border-gray-300 text-black px-3 py-1 rounded text-sm shadow-sm hover:bg-gray-200 inline-flex items-center gap-1"
+            >
+              ⬇️ Download Audio
+
+            </a>
+            </>
+
           ) : (
             <div className="bg-gray-200 p-3 rounded text-center text-gray-600">
               Audio playback restricted to the creator

@@ -2,42 +2,91 @@ import { useMemo, useEffect, useState } from 'react';
 import DataTable from './DataTable';
 import { useNavigate } from 'react-router-dom';
 import { Edit, Eye, Mic, Volume2 } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
+import { authenticatedFetchJson } from '../utils/api';
+
+
 
 export default function FormSubmissionsTable() {
   const [data, setData] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const navigate = useNavigate();
+  const { logout } = useAuth();
 
   useEffect(() => {
     const fetchSheets = async () => {
       setLoading(true);
       setError(null);
       try {
-        const token = localStorage.getItem('token');
         const apiBase = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:9500').trim();
-        const response = await fetch(`${apiBase}/context-sheets/`, {
-          headers: {
-            'Authorization': token,
-          },
-        });
-        if (!response.ok) throw new Error('Failed to fetch context sheets');
-        const sheets = await response.json();
+        const sheets = await authenticatedFetchJson(`${apiBase}/context-sheets/`, {}, logout);
         setData(sheets);
       } catch (err) {
-        setError(err.message);
+        // Only show error if it's not an authentication error
+        if (err.message !== 'Authentication expired') {
+          setError(err.message);
+        }
       } finally {
         setLoading(false);
       }
     };
     fetchSheets();
-  }, []);
+  }, [logout]);
 
   const handleRowClick = (row) => {
     const path = `/voice-form/${row.id}`;
     console.log('Navigating to:', path);
     navigate(path);
   };
+
+  
+const [selectedRows, setSelectedRows] = useState([]);
+
+// Populate all rows as selected on first render
+useEffect(() => {
+  if (data?.length) {
+    const allIds = data.map((row) => row.id);
+    setSelectedRows(allIds);
+  }
+}, [data]);
+
+const handleRowSelect = (id) => {
+  setSelectedRows((prevSelected) =>
+    prevSelected.includes(id)
+      ? prevSelected.filter((rowId) => rowId !== id)
+      : [...prevSelected, id]
+  );
+};
+
+const exportToCSV = () => {
+
+  const selectedData = data.filter((row) => selectedRows.includes(row.id));
+  
+    if (selectedRows.length === 0) {
+      alert('Please select at least one row to export.');
+      return;
+    }
+
+    const csvContent = [
+      ['dctermcs:identifier', 'dcterms:description', 'cidoc-crm:P67i_is_referred_to_by'],
+      ...selectedData.map((row) => [`"${row.title}"`, `"${row.description}"`, `"${row.interpretation}"`]),
+    ]
+      .map((e) => e.join(';'))
+      .join('\n');
+
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.setAttribute('download', 'context_sheets.csv');
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  
+};
+
+
+
 
   const columns = useMemo(
     () => [
@@ -56,15 +105,22 @@ export default function FormSubmissionsTable() {
         header: 'Description',
         cell: (info) => {
           const message = info.getValue();
+          if (!message) return '-';
           return message.length > 80 ? `${message.substring(0, 80)}...` : message;
         },
         size: 300,
       },
       {
-        accessorKey: 'created_by',
-        header: 'Created By',
-        size: 100,
+        accessorKey: 'interpretation',
+        header: 'Interpretation',
+        cell: (info) => {
+          const message = info.getValue();
+          if (!message) return '-';
+          return message.length > 80 ? `${message.substring(0, 80)}...` : message;
+        },
+        size: 300,
       },
+
       {
         accessorKey: 'created_at',
         header: 'Created At',
@@ -119,18 +175,45 @@ export default function FormSubmissionsTable() {
           
         ),
         size: 100,
-      },
+      },      
+      {
+        id: 'select',
+        header: 'Export',
+        cell: ({ row }) => {
+          const isChecked = selectedRows.includes(row.original.id);
+
+          return (
+            <input
+              type="checkbox"
+              checked={isChecked}
+              onClick={(e) => e.stopPropagation()}
+              onChange={() => handleRowSelect(row.original.id)}
+            />
+          );
+        },
+        size: 50,
+      }
+
     ],
-    []
+    [selectedRows]
   );
 
   return (
     <div className="w-full">
-      <h2 className="text-2xl font-bold mb-4">Form Submissions</h2>
+      <h2 className="text-2xl font-bold mb-4">Context Forms</h2>
       
       {loading && <div>Loading...</div>}
       {error && <div className="text-red-600">{error}</div>}
-      {!loading && !error && <DataTable data={data} columns={columns} onRowClick={handleRowClick} />}
+      {!loading && !error &&
+          <>
+            <div className='text-end'>
+              <div className="fixed right-4 z-50 md:static md:bottom-auto md:left-auto md:right-auto">
+                <button className="w-full md:w-auto bg-blue-600 text-white md:text-sm text-xs md:py-3 py-1 rounded-lg shadow-lg" onClick={exportToCSV}>Export CSV</button>
+              </div>
+            </div>
+            <DataTable data={data} columns={columns} onRowClick={handleRowClick} />
+          </>
+      }
     </div>
   );
 } 

@@ -16,9 +16,7 @@ from pydantic import BaseModel
 from sqlalchemy import Column, DateTime, ForeignKey, Integer, String, create_engine
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import joinedload, relationship, sessionmaker, Session
-
-import uuid
-import re
+from pydub import AudioSegment
 
 # Load environment variables
 load_dotenv()
@@ -44,7 +42,7 @@ Base = declarative_base()
 # Authentication Configuration
 SECRET_KEY = "supersecretkey"
 ALGORITHM = "HS256"
-ACCESS_TOKEN_EXPIRE_MINUTES = 30
+ACCESS_TOKEN_EXPIRE_MINUTES = 120
 
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 #oauth2_scheme = OAuth2PasswordBearer(tokenUrl="token")
@@ -91,7 +89,28 @@ frontend_origins = [
     "http://asimov.athenarc.gr:3050",
     "http://localhost:3050",
     "http://127.0.0.1:3050",
+    # Docker development ports
+    "http://localhost:8080",
+    "http://127.0.0.1:8080",
+    "https://localhost:8443",
+    "https://127.0.0.1:8443",
+    "http://localhost:80",
+    "http://127.0.0.1:80",
+    "https://apps.ilsp.gr",
+    "https://borges.ilsp.gr:4000",
 ]
+
+# Add production domain origins if DOMAIN_NAME is set
+domain_name = os.getenv('DOMAIN_NAME')
+if domain_name and domain_name != 'localhost':
+    # Production domain with standard ports (80 -> 443 redirect, 443 for HTTPS)
+    frontend_origins.extend([
+        f"https://{domain_name}",  # Standard HTTPS port 443
+        f"http://{domain_name}",   # Standard HTTP port 80 (redirects to HTTPS)
+        # Include custom ports for flexibility (if using non-standard setup)
+        f"https://{domain_name}:8443",
+        f"http://{domain_name}:8080",
+    ])
 
 app.add_middleware(
     CORSMiddleware,
@@ -214,28 +233,50 @@ async def login(
     }
 
 
+@app.post("/refresh-token")
+async def refresh_token(
+    user: User = Depends(get_current_user), db: Session = Depends(get_db)
+):
+    """Refresh the access token for an authenticated user"""
+    access_token = create_access_token(
+        {"sub": user.username}, timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
+    )
+
+    return {
+        "access_token": access_token,
+        "token_type": "Bearer",
+        "user_info": {
+            "id": user.id,
+            "username": user.username,
+            "full_name": user.full_name,
+            "email": user.email,
+        },
+    }
+
+
 ### Context Sheet Endpoints ###
 
 
 def generate_safe_filename(extension: str) -> str:
     """Generate a safe filename using UUID, removing any non-alphanumeric characters."""
     # Generate UUID and remove hyphens
-    safe_uuid = str(uuid.uuid4()).replace("-", "")
-    return f"{safe_uuid}.{extension}"
-
-
-def generate_safe_filename(extension: str) -> str:
-    """Generate a safe filename using UUID, removing any non-alphanumeric characters."""
-    # Generate UUID and remove hyphens
     safe_uuid = str(uuid.uuid4()).replace('-', '')
     return f"{safe_uuid}.{extension}"
 
 
-def generate_safe_filename(extension: str) -> str:
-    """Generate a safe filename using UUID, removing any non-alphanumeric characters."""
-    # Generate UUID and remove hyphens
-    safe_uuid = str(uuid.uuid4()).replace('-', '')
-    return f"{safe_uuid}.{extension}"
+def convert_audio_to_mp3(input_path: str, output_path: str) -> bool:
+    """Convert audio file to MP3 format using pydub"""
+    try:
+        # Load the audio file (pydub can handle various formats including weba/webm)
+        audio = AudioSegment.from_file(input_path)
+        
+        # Export as MP3
+        audio.export(output_path, format="mp3")
+        
+        return True
+    except Exception as e:
+        print(f"Error converting audio to MP3: {e}")
+        return False
 
 
 @app.post("/context-sheets/")
@@ -256,15 +297,36 @@ async def create_context_sheet(
         )
         # Sanitize the extension to be safe
         safe_extension = re.sub(r"[^a-zA-Z0-9]", "", file_extension)
-        recording_filename = generate_safe_filename(safe_extension)
-
+        
         # Create uploads directory if it doesn't exist
         os.makedirs("uploads", exist_ok=True)
-
-        # Save the file
-        file_path = os.path.join("uploads", recording_filename)
-        with open(file_path, "wb") as buffer:
-            shutil.copyfileobj(audio.file, buffer)
+        
+        # If it's a .weba file, save temporarily and convert to mp3
+        if safe_extension.lower() in ['weba', 'webm']:
+            # Save the original file temporarily
+            temp_filename = generate_safe_filename(safe_extension)
+            temp_file_path = os.path.join("uploads", temp_filename)
+            with open(temp_file_path, "wb") as buffer:
+                shutil.copyfileobj(audio.file, buffer)
+            
+            # Generate final MP3 filename
+            recording_filename = generate_safe_filename("mp3")
+            mp3_file_path = os.path.join("uploads", recording_filename)
+            
+            # Convert to MP3
+            if convert_audio_to_mp3(temp_file_path, mp3_file_path):
+                # Remove the temporary file after successful conversion
+                os.remove(temp_file_path)
+            else:
+                # If conversion failed, keep the original file
+                recording_filename = temp_filename
+                raise HTTPException(status_code=500, detail="Audio conversion failed")
+        else:
+            # For other formats, save directly
+            recording_filename = generate_safe_filename(safe_extension)
+            file_path = os.path.join("uploads", recording_filename)
+            with open(file_path, "wb") as buffer:
+                shutil.copyfileobj(audio.file, buffer)
 
     # Create and save the context sheet with audio filename in a single call
     new_sheet = ContextSheet(
@@ -296,8 +358,8 @@ async def get_context_sheets(
             "id": sheet.id,
             "title": sheet.title,
             "description": sheet.description,
-            "interpretation": sheet.interpretation,
             "context_sheet_type": sheet.context_sheet_type,
+            "interpretation":sheet.interpretation,
             "recording_filename": sheet.recording_filename,
             "created_by": sheet.created_by,
             "created_at": sheet.created_at,
@@ -395,15 +457,36 @@ async def update_context_sheet(
         )
         # Sanitize the extension to be safe
         safe_extension = re.sub(r"[^a-zA-Z0-9]", "", file_extension)
-        recording_filename = generate_safe_filename(safe_extension)
 
         # Create uploads directory if it doesn't exist
         os.makedirs("uploads", exist_ok=True)
-
-        # Save the file
-        file_path = os.path.join("uploads", recording_filename)
-        with open(file_path, "wb") as buffer:
-            shutil.copyfileobj(audio.file, buffer)
+        
+        # If it's a .weba file, save temporarily and convert to mp3
+        if safe_extension.lower() in ['weba', 'webm']:
+            # Save the original file temporarily
+            temp_filename = generate_safe_filename(safe_extension)
+            temp_file_path = os.path.join("uploads", temp_filename)
+            with open(temp_file_path, "wb") as buffer:
+                shutil.copyfileobj(audio.file, buffer)
+            
+            # Generate final MP3 filename
+            recording_filename = generate_safe_filename("mp3")
+            mp3_file_path = os.path.join("uploads", recording_filename)
+            
+            # Convert to MP3
+            if convert_audio_to_mp3(temp_file_path, mp3_file_path):
+                # Remove the temporary file after successful conversion
+                os.remove(temp_file_path)
+            else:
+                # If conversion failed, keep the original file
+                recording_filename = temp_filename
+                raise HTTPException(status_code=500, detail="Audio conversion failed")
+        else:
+            # For other formats, save directly
+            recording_filename = generate_safe_filename(safe_extension)
+            file_path = os.path.join("uploads", recording_filename)
+            with open(file_path, "wb") as buffer:
+                shutil.copyfileobj(audio.file, buffer)
             
         sheet.recording_filename = recording_filename
     

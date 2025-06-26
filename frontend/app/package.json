@@ -1,8 +1,7 @@
 {
-    "name": "app",
+    "name": "Atrium",
     "private": true,
-    "version": "0.0.0",
-    "homepage": "/atrium",
+    "version": "1.0.0",
     "type": "module",
     "scripts": {
         "dev": "vite",
