@@ -313,29 +313,21 @@ export default function VoiceControlledForm() {
       .replace(/\bunderscore\b/gi, '_')
       .replace(/\bhashtag\b/gi, '#');
 
-    // Insert text at cursor position with spaces before and after
+    // Always append voice input to the end of the field (most intuitive for speech)
     setFormData((prev) => {
       const currentValue = prev[focusedField];
-      const cursorPos = cursorPositions[focusedField];
 
-      // Determine if we need spaces before and after
-      const needsSpaceBefore = cursorPos > 0 && currentValue[cursorPos - 1] !== ' ' && currentValue.length > 0;
-      const needsSpaceAfter = cursorPos < currentValue.length && currentValue[cursorPos] !== ' ' && currentValue.length > 0;
+      // Determine if we need a space before the new text
+      const needsSpaceBefore = currentValue.length > 0 && !currentValue.endsWith(' ');
 
-      // Create the text to insert with appropriate spacing
-      const insertText =
-        (needsSpaceBefore ? ' ' : '') +
-        processedText +
-        (needsSpaceAfter ? ' ' : '');
+      // Create the text to append with appropriate spacing
+      const insertText = (needsSpaceBefore ? ' ' : '') + processedText;
 
-      // Create the new value by inserting text at cursor position
-      const newValue =
-        currentValue.substring(0, cursorPos) +
-        insertText +
-        currentValue.substring(cursorPos);
+      // Append to the end
+      const newValue = currentValue + insertText;
 
-      // Update cursor position for next insertion
-      const newCursorPos = cursorPos + insertText.length;
+      // Update cursor position to the end
+      const newCursorPos = newValue.length;
       setTimeout(() => {
         if (fieldRefs[focusedField].current) {
           fieldRefs[focusedField].current.selectionStart = newCursorPos;
