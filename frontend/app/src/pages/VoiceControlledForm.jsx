@@ -15,6 +15,7 @@ import { Loader } from 'lucide-react';  // Import Loader icon
 import { Switch } from '@headlessui/react';
 import { authenticatedFetch, authenticatedFetchJson } from '../utils/api';
 import ExportCsvButton from '../hooks/ExportCsvButton';
+import { logAudioSupportInfo } from '../utils/audioSupport';
 
 export default function VoiceControlledForm() {
   const [formData, setFormData] = useState({ title: '', description: '', interpretation: '' });
@@ -150,6 +151,9 @@ export default function VoiceControlledForm() {
   useEffect(() => {
     // WebSocket ASR doesn't depend on browser support for speech recognition
     setBrowserSupported(true);
+    
+    // Log audio support information for debugging
+    logAudioSupportInfo();
   }, []);
 
   // Track form changes to detect unsaved work
@@ -279,6 +283,11 @@ export default function VoiceControlledForm() {
     console.log("Spoken text:", text);
     if (text.length === 0 || ["next field", "previous field", "clear field", "clearfield", "submit form"].includes(text.toLowerCase())) return; // Ignore command words
 
+    // Replace special words with symbols
+    const processedText = text
+      .replace(/\bunderscore\b/gi, '_')
+      .replace(/\bhashtag\b/gi, '#');
+
     // Insert text at cursor position with spaces before and after
     setFormData((prev) => {
       const currentValue = prev[focusedField];
@@ -291,7 +300,7 @@ export default function VoiceControlledForm() {
       // Create the text to insert with appropriate spacing
       const insertText =
         (needsSpaceBefore ? ' ' : '') +
-        text +
+        processedText +
         (needsSpaceAfter ? ' ' : '');
 
       // Create the new value by inserting text at cursor position
@@ -329,23 +338,23 @@ export default function VoiceControlledForm() {
   // Memoize the commands array to prevent unnecessary re-renders
   const commands = useMemo(() => [
     {
-      command: "next field",  // επόμενο
+      command: "next input",  // επόμενο
       callback: () => {
         moveFocus(1)
       },
     },
     {
-      command: "previous field", // προηγούμενο
+      command: "previous input", // προηγούμενο
       callback: () => {
         moveFocus(-1)
       },
     },
     {
-      command: "clear field", // καθάρισμα
+      command: "clear input", // καθάρισμα
       callback: () => clearField(),
     },
     {
-      command: "clearfield", // καθάρισμα
+      command: "clearinput", // καθάρισμα
       callback: () => clearField(),
     },
     {
