@@ -21,7 +21,7 @@ export function useAudioRecorder(userId, sessionId) {
   const streamRef = useRef(null);
   const [audioURL, setAudioURL] = useState(null);
   const [supportedMimeType, setSupportedMimeType] = useState('');
-  const pendingChunks = useRef([]);
+  // const pendingChunks = useRef([]); // No longer used - was for chunk uploading
   const audioContextRef = useRef(null);
   const analyserRef = useRef(null);
   const dataArrayRef = useRef(null);
@@ -128,6 +128,7 @@ export function useAudioRecorder(userId, sessionId) {
     });
   };
 
+  // TODO: unused. We used to send chunks and combine them in the server
   const getAudioBlob = () => {
     if (chunksRef.current.length === 0) return null;
     // Use the MIME type that was detected for this browser
@@ -135,25 +136,26 @@ export function useAudioRecorder(userId, sessionId) {
     return new Blob(chunksRef.current, { type: actualMimeType });
   };
 
-  useEffect(() => {
-    const retryBufferedChunks = async () => {
-      while (pendingChunks.current.length > 0) {
-        const formData = pendingChunks.current.shift();
-        try {
-          await fetch("http://localhost:5000/upload-chunk", {
-            method: "POST",
-            body: formData,
-          });
-        } catch {
-          pendingChunks.current.unshift(formData);
-          break;
-        }
-      }
-    };
+  // Commented out - no longer uploading chunks in real-time
+  // useEffect(() => {
+  //   const retryBufferedChunks = async () => {
+  //     while (pendingChunks.current.length > 0) {
+  //       const formData = pendingChunks.current.shift();
+  //       try {
+  //         await fetch("http://localhost:5000/upload-chunk", {
+  //           method: "POST",
+  //           body: formData,
+  //         });
+  //       } catch {
+  //         pendingChunks.current.unshift(formData);
+  //         break;
+  //       }
+  //     }
+  //   };
 
-    window.addEventListener("online", retryBufferedChunks);
-    return () => window.removeEventListener("online", retryBufferedChunks);
-  }, []);
+  //   window.addEventListener("online", retryBufferedChunks);
+  //   return () => window.removeEventListener("online", retryBufferedChunks);
+  // }, []);
 
   return {
     audioURL,

@@ -281,10 +281,35 @@ export default function VoiceControlledForm() {
 
   const updateField = useCallback((text) => {
     console.log("Spoken text:", text);
-    if (text.length === 0 || ["next input", "previous input", "clear input", "clearinput", "submit form"].includes(text.toLowerCase())) return; // Ignore command words
+    if (text.length === 0) return;
+
+    // Define command patterns to remove (including punctuation)
+    const commandPatterns = [
+      /\bnext\s+input\b/gi,
+      /\bprevious\s+input\b/gi,
+      /\bclear\s+input\b/gi,
+      /\bclearinput\b/gi,
+      /\bsubmit\s+form\b/gi,
+    ];
+
+    // Remove command words from the text
+    let cleanedText = text;
+    commandPatterns.forEach(pattern => {
+      cleanedText = cleanedText.replace(pattern, '');
+    });
+
+    // Clean up extra spaces and punctuation that might be left after command removal
+    cleanedText = cleanedText
+      .replace(/(\s+)[.,!?]*\s*$/, '$1') // Remove trailing punctuation but keep the preceding spaces
+      .replace(/^\s*[.,!?]*\s*/, '') // Remove leading punctuation/spaces  
+      .replace(/\s+/g, ' ') // Replace multiple spaces with single space
+      .trim();
+
+    // If nothing remains after removing commands, don't process
+    if (cleanedText.length === 0) return;
 
     // Replace special words with symbols
-    const processedText = text
+    const processedText = cleanedText
       .replace(/\bunderscore\b/gi, '_')
       .replace(/\bhashtag\b/gi, '#');
 
