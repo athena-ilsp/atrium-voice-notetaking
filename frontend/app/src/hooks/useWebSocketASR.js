@@ -18,9 +18,9 @@ export function useWebSocketASR({ commands = [], onTranscription, onFlushText })
   }, [commands]);
 
   
-    // Process transcription with simple incremental approach
+    // 🧠 BRAIN'S STATELESS TRANSCRIPT PARSER - Conquer the world with simplicity!
   const processTranscription = useCallback((currentTranscript) => {
-    console.log(`🔄 processTranscription called with: "${currentTranscript}"`);
+    console.log(`🧠 Brain analyzing transcript: "${currentTranscript}"`);
     
     setTranscript(currentTranscript);
     
@@ -30,54 +30,92 @@ export function useWebSocketASR({ commands = [], onTranscription, onFlushText })
 
     // Skip if this is the same transcript as the last one (exact duplicate)
     if (currentTranscript === lastTranscriptRef.current) {
-      console.log(`⏭️ Skipping exact duplicate transcript: "${currentTranscript}"`);
+      console.log(`⏭️ Same transcript, skipping: "${currentTranscript}"`);
       return;
     }
 
-    // Only process new text (incremental part)
-    let newText = currentTranscript;
-    if (lastTranscriptRef.current && currentTranscript.startsWith(lastTranscriptRef.current)) {
-      newText = currentTranscript.slice(lastTranscriptRef.current.length).trim();
-      if (!newText) {
-        lastTranscriptRef.current = currentTranscript;
-        return;
-      }
+    // 🌟 THE MAGIC: Parse entire transcript and rebuild form state from scratch
+    const formState = parseTranscriptToFormState(currentTranscript);
+    
+    // Execute any commands found
+    if (formState.commands.length > 0) {
+      console.log(`🎯 Executing commands: ${formState.commands.join(', ')}`);
+      executeCommands(formState.commands);
     }
 
-    console.log(`🆕 New text to process: "${newText}"`);
-
+    // Send complete form state to callback (if we have a wildcard handler)
     const currentCommands = commandsRef.current;
     const wildcardCommand = currentCommands.find(cmd => cmd.command === "*");
     
-    // Build regex patterns for all commands (except wildcard)
-    const commandRegexes = currentCommands
-      .filter(cmd => cmd.command !== "*")
-      .map(cmd => ({
-        pattern: new RegExp(`\\b${cmd.command.replace(/\s+/g, '\\s+')}\\b`, 'i'),
-        callback: cmd.callback,
-        command: cmd.command
-      }))
-      .sort((a, b) => b.command.length - a.command.length);
-
-    // Check if the new text contains any commands
-    let remainingText = newText;
-
-    for (const { pattern, callback, command } of commandRegexes) {
-      if (pattern.test(remainingText)) {
-        console.log(`🎯 Command found: "${command}"`);
-        callback();
-        remainingText = remainingText.replace(pattern, ' ').replace(/\s+/g, ' ').trim();
-      }
-    }
-
-    // Send any remaining text to wildcard
-    if (remainingText && wildcardCommand) {
-      console.log(`📝 Sending text to field: "${remainingText}"`);
-      wildcardCommand.callback(remainingText);
+    if (wildcardCommand) {
+      console.log(`🎨 Rebuilding form:`, formState.fields);
+      wildcardCommand.callback(formState);
     }
 
     lastTranscriptRef.current = currentTranscript;
   }, [onTranscription]);
+
+  // 🧠 Parse entire transcript into complete form state
+  const parseTranscriptToFormState = useCallback((transcript) => {
+    const fieldNames = ['title', 'description', 'interpretation'];
+    let currentFieldIndex = 0;
+    
+    const formState = {
+      fields: { title: '', description: '', interpretation: '' },
+      commands: []
+    };
+
+    // Split by command patterns
+    const segments = transcript.split(/\b(next input|previous input|clear input|clearinput|submit form)\b/gi);
+    
+    for (let i = 0; i < segments.length; i++) {
+      const segment = segments[i].trim();
+      
+      if (!segment) continue;
+      
+      const lowerSegment = segment.toLowerCase();
+      
+      if (lowerSegment === 'next input') {
+        currentFieldIndex = Math.min(currentFieldIndex + 1, fieldNames.length - 1);
+        formState.commands.push('next input');
+      } else if (lowerSegment === 'previous input') {
+        currentFieldIndex = Math.max(currentFieldIndex - 1, 0);
+        formState.commands.push('previous input');
+      } else if (lowerSegment === 'clear input' || lowerSegment === 'clearinput') {
+        formState.fields[fieldNames[currentFieldIndex]] = '';
+        formState.commands.push('clear input');
+      } else if (lowerSegment === 'submit form') {
+        formState.commands.push('submit form');
+      } else {
+        // Regular text - add to current field
+        const processedText = segment
+          .replace(/\bunderscore\b/gi, '_')
+          .replace(/\bhashtag\b/gi, '#')
+          .trim();
+        
+        if (processedText) {
+          const currentField = fieldNames[currentFieldIndex];
+          const currentValue = formState.fields[currentField];
+          formState.fields[currentField] = currentValue + (currentValue ? ' ' : '') + processedText;
+        }
+      }
+    }
+    
+    return formState;
+  }, []);
+
+  // Execute commands found in transcript
+  const executeCommands = useCallback((commands) => {
+    const currentCommands = commandsRef.current;
+    const uniqueCommands = [...new Set(commands)]; // Remove duplicates
+    
+    for (const command of uniqueCommands) {
+      const commandObj = currentCommands.find(cmd => cmd.command === command);
+      if (commandObj && commandObj.command !== "*") {
+        commandObj.callback();
+      }
+    }
+  }, []);
 
   // Get WebSocket URL from environment variables
   const getWebSocketUrl = () => {

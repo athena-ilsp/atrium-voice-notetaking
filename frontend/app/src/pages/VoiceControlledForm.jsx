@@ -279,66 +279,24 @@ export default function VoiceControlledForm() {
     setCursorPositions((prev) => ({ ...prev, [field]: cursorPos }));
   }, []);
 
-  const updateField = useCallback((text) => {
-    console.log("Spoken text:", text);
-    if (text.length === 0) return;
+  // 🧠 BRAIN'S STATELESS FORM UPDATER - Rebuild entire form from transcript!
+  const updateFormFromTranscript = useCallback((formState) => {
+    console.log("🎨 Brain rebuilding form from transcript:", formState.fields);
 
-    // Define command patterns to remove (including punctuation)
-    const commandPatterns = [
-      /\bnext\s+input\b/gi,
-      /\bprevious\s+input\b/gi,
-      /\bclear\s+input\b/gi,
-      /\bclearinput\b/gi,
-      /\bsubmit\s+form\b/gi,
-    ];
+    // Set the entire form state at once - stateless and deterministic!
+    setFormData(formState.fields);
 
-    // Remove command words from the text
-    let cleanedText = text;
-    commandPatterns.forEach(pattern => {
-      cleanedText = cleanedText.replace(pattern, '');
-    });
+    // Update form modification status
+    const hasChanged = 
+      formState.fields.title !== initialFormData.title ||
+      formState.fields.description !== initialFormData.description ||
+      formState.fields.interpretation !== initialFormData.interpretation;
+    
+    setFormModified(hasChanged);
 
-    // Clean up extra spaces and punctuation that might be left after command removal
-    cleanedText = cleanedText
-      .replace(/(\s+)[.,!?]*\s*$/, '$1') // Remove trailing punctuation but keep the preceding spaces
-      .replace(/^\s*[.,!?]*\s*/, '') // Remove leading punctuation/spaces  
-      .replace(/\s+/g, ' ') // Replace multiple spaces with single space
-      .trim();
-
-    // If nothing remains after removing commands, don't process
-    if (cleanedText.length === 0) return;
-
-    // Replace special words with symbols
-    const processedText = cleanedText
-      .replace(/\bunderscore\b/gi, '_')
-      .replace(/\bhashtag\b/gi, '#');
-
-    // Always append voice input to the end of the field (most intuitive for speech)
-    setFormData((prev) => {
-      const currentValue = prev[focusedField];
-
-      // Determine if we need a space before the new text
-      const needsSpaceBefore = currentValue.length > 0 && !currentValue.endsWith(' ');
-
-      // Create the text to append with appropriate spacing
-      const insertText = (needsSpaceBefore ? ' ' : '') + processedText;
-
-      // Append to the end
-      const newValue = currentValue + insertText;
-
-      // Update cursor position to the end
-      const newCursorPos = newValue.length;
-      setTimeout(() => {
-        if (fieldRefs[focusedField].current) {
-          fieldRefs[focusedField].current.selectionStart = newCursorPos;
-          fieldRefs[focusedField].current.selectionEnd = newCursorPos;
-          setCursorPositions((prev) => ({ ...prev, [focusedField]: newCursorPos }));
-        }
-      }, 0);
-
-      return { ...prev, [focusedField]: newValue };
-    });
-  }, [focusedField, cursorPositions]);
+    // No cursor tracking needed - form is rebuilt completely!
+    console.log("✨ Form conquered by Brain's elegant simplicity!");
+  }, [initialFormData]);
 
   // Store stopWebSocketListening in a ref to avoid circular dependency
   const stopListeningRef = useRef();
@@ -352,37 +310,33 @@ export default function VoiceControlledForm() {
     handleSubmit();
   }, [handleSubmit]);
 
-  // Memoize the commands array to prevent unnecessary re-renders
+  // 🧠 BRAIN'S COMMAND ARRAY - Simplified for world domination!
   const commands = useMemo(() => [
     {
-      command: "next input",  // επόμενο
-      callback: () => {
-        moveFocus(1)
-      },
+      command: "next input",
+      callback: () => moveFocus(1),
     },
     {
-      command: "previous input", // προηγούμενο
-      callback: () => {
-        moveFocus(-1)
-      },
+      command: "previous input", 
+      callback: () => moveFocus(-1),
     },
     {
-      command: "clear input", // καθάρισμα
+      command: "clear input",
       callback: () => clearField(),
     },
     {
-      command: "clearinput", // καθάρισμα
+      command: "clearinput",
       callback: () => clearField(),
     },
     {
-      command: "submit form", // υποβολή
+      command: "submit form",
       callback: handleSubmitCommand,
     },
     {
-      command: "*", // Capture any spoken text
-      callback: (spokenText) => updateField(spokenText),
+      command: "*", // Receives the complete form state from Brain's parser
+      callback: (formState) => updateFormFromTranscript(formState),
     },
-  ], [moveFocus, clearField, updateField, handleSubmitCommand]);
+  ], [moveFocus, clearField, updateFormFromTranscript, handleSubmitCommand]);
 
   const { 
     transcript, 
@@ -563,7 +517,7 @@ export default function VoiceControlledForm() {
                 ? 'border-blue-500 ring-2 ring-blue-200'
                 : 'border-gray-300'
               } rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 ${isEditMode && !canEdit ? 'bg-gray-100' : ''
-              }`}
+              } ${listening ? 'pointer-events-none' : ''}`}
           />
         </div>
 
@@ -590,7 +544,7 @@ export default function VoiceControlledForm() {
                 ? 'border-blue-500 ring-2 ring-blue-200'
                 : 'border-gray-300'
               } rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 ${isEditMode && !canEdit ? 'bg-gray-100' : ''
-              }`}
+              } ${listening ? 'pointer-events-none' : ''}`}
           />
         </div>
 
@@ -617,7 +571,7 @@ export default function VoiceControlledForm() {
                 ? 'border-blue-500 ring-2 ring-blue-200'
                 : 'border-gray-300'
               } rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 ${isEditMode && !canEdit ? 'bg-gray-100' : ''
-              }`}
+              } ${listening ? 'pointer-events-none' : ''}`}
           />
         </div>
 
