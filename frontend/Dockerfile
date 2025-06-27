@@ -3,6 +3,10 @@ FROM node:22 AS build
 
 WORKDIR /app
 
+# Build argument for API base URL
+ARG VITE_API_BASE_URL
+ENV VITE_API_BASE_URL=$VITE_API_BASE_URL
+
 # Copy package files
 COPY app/package.json ./
 COPY app/package-lock.json* ./

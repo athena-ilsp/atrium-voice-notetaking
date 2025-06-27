@@ -129,7 +129,7 @@ export function AuthProvider({ children }) {
       const formData = new URLSearchParams();
       formData.append('username', username);
       formData.append('password', password);
-      const apiBase = import.meta.env.VITE_API_BASE_URL;
+      const apiBase = import.meta.env.VITE_API_BASE_URL || 'http://localhost:9500';
       const response = await fetch(`${apiBase}/token`, {
         method: 'POST',
         headers: {
@@ -190,7 +190,7 @@ export function AuthProvider({ children }) {
         return;
       }
 
-      const apiBase = import.meta.env.VITE_API_BASE_URL;
+      const apiBase = import.meta.env.VITE_API_BASE_URL || 'http://localhost:9500';
       const response = await fetch(`${apiBase}/refresh-token`, {
         method: 'POST',
         headers: {

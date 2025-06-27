@@ -213,11 +213,27 @@ echo ""
 echo -e "${BLUE}💾 Saving Configuration${NC}"
 echo "----------------------"
 
+# Determine API base URL for frontend
+if [ "$DOMAIN_NAME" = "localhost" ]; then
+    API_BASE_URL="http://localhost:$SERVER_PORT"
+else
+    API_BASE_URL="http://$DOMAIN_NAME:$SERVER_PORT"
+fi
+
+# Check if frontend has development .env file
+if [ -f "frontend/app/.env" ]; then
+    echo -e "${YELLOW}📝 Note: Frontend development .env file detected${NC}"
+    echo -e "${YELLOW}   Docker build will override VITE_API_BASE_URL with: $API_BASE_URL${NC}"
+    echo -e "${YELLOW}   Other development settings (ASR, tokens) will be preserved${NC}"
+    echo ""
+fi
+
 cat > .env << EOF
 # Frontend Configuration
 SSL_ENABLED=$SSL_ENABLED
 DOMAIN_NAME=$DOMAIN_NAME
 FRONTEND_HTTP_PORT=$FRONTEND_HTTP_PORT
+VITE_API_BASE_URL=$API_BASE_URL
 EOF
 
 if [ "$SSL_ENABLED" = "true" ]; then
@@ -255,7 +271,17 @@ if [ "$SSL_ENABLED" = "true" ]; then
     echo -e "SSL certificates path: ${GREEN}$SSL_CERT_PATH${NC}"
 fi
 echo -e "Backend port: ${GREEN}$SERVER_PORT${NC}"
+echo -e "Backend API URL: ${GREEN}$API_BASE_URL${NC}"
 echo -e "PostgreSQL port: ${GREEN}$POSTGRES_PORT${NC}"
+
+# Show frontend .env override info
+if [ -f "frontend/app/.env" ]; then
+    echo ""
+    echo -e "${BLUE}🔧 Frontend Configuration:${NC}"
+    echo -e "Development .env: ${YELLOW}Detected${NC}"
+    echo -e "Docker API override: ${GREEN}$API_BASE_URL${NC}"
+    echo -e "Note: Docker build will use $API_BASE_URL instead of development settings"
+fi
 echo ""
 
 # Ask if user wants to start the application

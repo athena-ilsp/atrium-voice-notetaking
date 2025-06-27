@@ -7,7 +7,7 @@ const ExportCsvButton =  ({sheetId}) => {
 
     const handleExport = async () => {
       try {
-        const apiBase = import.meta.env.VITE_API_BASE_URL;
+        const apiBase = import.meta.env.VITE_API_BASE_URL || 'http://localhost:9500';
         const data = await authenticatedFetchJson(`${apiBase}/context-sheets/${sheetId}`, {}, logout);
         
         if (!data) {

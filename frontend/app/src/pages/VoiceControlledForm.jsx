@@ -71,7 +71,7 @@ export default function VoiceControlledForm() {
 
       const fetchFormData = async () => {
         try {
-          const apiBase = import.meta.env.VITE_API_BASE_URL;
+          const apiBase = import.meta.env.VITE_API_BASE_URL || 'http://localhost:9500';
           const data = await authenticatedFetchJson(`${apiBase}/context-sheets/${id}`, {}, logout);
           console.log('Fetched form data:', data);
 
@@ -187,7 +187,7 @@ export default function VoiceControlledForm() {
   const handleSubmit = useCallback(async (e) => {
     if (e) e.preventDefault();
     setSubmitError('');
-    const apiBase = import.meta.env.VITE_API_BASE_URL;
+    const apiBase = import.meta.env.VITE_API_BASE_URL || 'http://localhost:9500';
     try {
       let body;
       body = new FormData();
@@ -619,7 +619,7 @@ export default function VoiceControlledForm() {
                   if (!confirmed) return;
 
                   try {
-                    const apiBase = import.meta.env.VITE_API_BASE_URL;
+                    const apiBase = import.meta.env.VITE_API_BASE_URL || 'http://localhost:9500';
                     const response = await authenticatedFetch(`${apiBase}/context-sheets/${id}`, {
                       method: 'DELETE'
                     }, logout);
