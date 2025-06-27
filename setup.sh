@@ -177,39 +177,9 @@ else
     SSL_ENABLED="false"
 fi
 
-# Function to check if a port is in use
-check_port() {
-    local port="$1"
-    if command -v netstat &> /dev/null; then
-        netstat -tuln 2>/dev/null | grep -q ":$port "
-    elif command -v ss &> /dev/null; then
-        ss -tuln 2>/dev/null | grep -q ":$port "
-    else
-        # Fallback: try to bind to the port
-        if command -v nc &> /dev/null; then
-            ! nc -z localhost "$port" 2>/dev/null
-        else
-            return 1  # Can't check, assume available
-        fi
-    fi
-}
-
-# Function to find next available port
-find_available_port() {
-    local start_port="$1"
-    local port="$start_port"
-    
-    while [ $port -le $((start_port + 20)) ]; do
-        if ! check_port "$port"; then
-            echo "$port"
-            return 0
-        fi
-        port=$((port + 1))
-    done
-    
-    echo "$start_port"  # Fallback to original
-    return 1
-}
+# Source port helper functions
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "$SCRIPT_DIR/scripts/port-helper.sh"
 
 # Function to suggest port with availability check
 suggest_port() {
@@ -217,22 +187,8 @@ suggest_port() {
     local default_port="$2"
     local current_value="$3"
     
-    echo -e "${YELLOW}🔍 Checking port availability for $service_name...${NC}"
-    
-    if check_port "$current_value"; then
-        echo -e "${RED}⚠️  Port $current_value is already in use!${NC}"
-        local suggested_port=$(find_available_port "$current_value")
-        if [ "$suggested_port" != "$current_value" ]; then
-            echo -e "${GREEN}💡 Suggested available port: $suggested_port${NC}"
-            prompt_input "Port for $service_name (suggested: $suggested_port)" "$suggested_port"
-        else
-            echo -e "${YELLOW}⚠️  Could not find alternative port automatically${NC}"
-            prompt_input "Port for $service_name (WARNING: $current_value may be in use)" "$current_value"
-        fi
-    else
-        echo -e "${GREEN}✅ Port $current_value is available${NC}"
-        prompt_input "Port for $service_name" "$current_value"
-    fi
+    local suggested_port=$(display_port_check "$current_value" "$service_name")
+    prompt_input "Port for $service_name" "$suggested_port"
 }
 
 # Port configuration with availability checking

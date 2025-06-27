@@ -93,6 +93,42 @@ check_docker() {
     fi
 }
 
+# Source port helper functions
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "$SCRIPT_DIR/port-helper.sh"
+
+# Function to check and suggest ports
+check_and_suggest_ports() {
+    echo -e "${YELLOW}🔍 Checking port availability...${NC}"
+    
+    # Get suggested ports for all services
+    POSTGRES_PORT=$(get_suggested_port "6432")
+    FRONTEND_HTTP_PORT=$(get_suggested_port "8080") 
+    SERVER_PORT=$(get_suggested_port "9500")
+    
+    # Display results
+    if [ "$POSTGRES_PORT" != "6432" ]; then
+        echo -e "${RED}⚠️  Port 6432 (PostgreSQL) is already in use!${NC}"
+        echo -e "${GREEN}💡 Using available port: $POSTGRES_PORT${NC}"
+    else
+        echo -e "${GREEN}✅ Port 6432 (PostgreSQL) is available${NC}"
+    fi
+    
+    if [ "$FRONTEND_HTTP_PORT" != "8080" ]; then
+        echo -e "${RED}⚠️  Port 8080 (Frontend HTTP) is already in use!${NC}"
+        echo -e "${GREEN}💡 Using available port: $FRONTEND_HTTP_PORT${NC}"
+    else
+        echo -e "${GREEN}✅ Port 8080 (Frontend HTTP) is available${NC}"
+    fi
+    
+    if [ "$SERVER_PORT" != "9500" ]; then
+        echo -e "${RED}⚠️  Port 9500 (Backend API) is already in use!${NC}"
+        echo -e "${GREEN}💡 Using available port: $SERVER_PORT${NC}"
+    else
+        echo -e "${GREEN}✅ Port 9500 (Backend API) is available${NC}"
+    fi
+}
+
 # Function to update environment configuration
 update_env_config() {
     echo -e "${YELLOW}🔧 Updating environment configuration...${NC}"
@@ -115,16 +151,16 @@ update_env_config() {
 # Frontend Configuration
 SSL_ENABLED=true
 DOMAIN_NAME=$DOMAIN
-FRONTEND_HTTP_PORT=8080
+FRONTEND_HTTP_PORT=$FRONTEND_HTTP_PORT
 FRONTEND_HTTPS_PORT=8443
 SSL_EMAIL=$EMAIL
 
 # Backend Configuration
-SERVER_PORT=9500
+SERVER_PORT=$SERVER_PORT
 SERVER_HOST=0.0.0.0
 
 # Database Configuration
-POSTGRES_PORT=6432
+POSTGRES_PORT=$POSTGRES_PORT
 POSTGRES_USER=archeonotes
 POSTGRES_PASSWORD=secret
 POSTGRES_DB=archeonotes
@@ -142,9 +178,9 @@ start_http_app() {
     # Temporarily disable SSL
     export SSL_ENABLED=false
     export DOMAIN_NAME="$DOMAIN"
-    export FRONTEND_HTTP_PORT=8080
-    export SERVER_PORT=9500
-    export POSTGRES_PORT=6432
+    export FRONTEND_HTTP_PORT="$FRONTEND_HTTP_PORT"
+    export SERVER_PORT="$SERVER_PORT"
+    export POSTGRES_PORT="$POSTGRES_PORT"
     export POSTGRES_USER=archeonotes
     export POSTGRES_PASSWORD=secret
     export POSTGRES_DB=archeonotes
@@ -158,7 +194,7 @@ start_http_app() {
     sleep 10
     
     # Test if the application is accessible
-    if curl -s "http://${DOMAIN}:8080/health" > /dev/null; then
+    if curl -s "http://${DOMAIN}:$FRONTEND_HTTP_PORT/health" > /dev/null; then
         echo -e "${GREEN}✅ Application is accessible via HTTP${NC}"
     else
         echo -e "${YELLOW}⚠️ Application health check failed, but continuing with certificate request${NC}"
@@ -209,11 +245,11 @@ start_ssl_app() {
     # Start with SSL enabled
     export SSL_ENABLED=true
     export DOMAIN_NAME="$DOMAIN"
-    export FRONTEND_HTTP_PORT=8080
+    export FRONTEND_HTTP_PORT="$FRONTEND_HTTP_PORT"
     export FRONTEND_HTTPS_PORT=8443
     export SSL_EMAIL="$EMAIL"
-    export SERVER_PORT=9500
-    export POSTGRES_PORT=6432
+    export SERVER_PORT="$SERVER_PORT"
+    export POSTGRES_PORT="$POSTGRES_PORT"
     export POSTGRES_USER=archeonotes
     export POSTGRES_PASSWORD=secret
     export POSTGRES_DB=archeonotes
@@ -242,7 +278,7 @@ test_ssl() {
     fi
     
     # Test HTTP redirect
-    if curl -s -o /dev/null -w "%{http_code}" "http://${DOMAIN}:8080/health" | grep -q "301"; then
+    if curl -s -o /dev/null -w "%{http_code}" "http://${DOMAIN}:$FRONTEND_HTTP_PORT/health" | grep -q "301"; then
         echo -e "${GREEN}✅ HTTP to HTTPS redirect is working!${NC}"
     else
         echo -e "${YELLOW}⚠️ HTTP redirect may not be working${NC}"
@@ -262,6 +298,12 @@ setup_auto_renewal_info() {
     echo "  docker compose restart certbot                # Restart auto-renewal service"
     echo "  docker compose run --rm certbot certificates  # List certificates"
     echo "  docker compose run --rm certbot renew --dry-run  # Test renewal"
+    echo ""
+    echo -e "${BLUE}🔌 Final Port Configuration:${NC}"
+    echo "Frontend HTTP:  $FRONTEND_HTTP_PORT"
+    echo "Frontend HTTPS: 8443"
+    echo "Backend API:    $SERVER_PORT"
+    echo "PostgreSQL:     $POSTGRES_PORT"
 }
 
 # Main execution
@@ -280,6 +322,7 @@ main() {
     fi
     
     check_docker
+    check_and_suggest_ports
     update_env_config
     start_http_app
     
