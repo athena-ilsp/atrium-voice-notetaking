@@ -31,6 +31,9 @@ export function useWebSocketASR({ commands = [], onTranscription, onFlushText })
 
     // Split by command patterns
     const segments = transcript.split(/\b(next input|previous input|clear input|clearinput|submit form)\b/gi);
+    // Split by command patterns - handle punctuation after commands
+    //const segments = transcript.split(/\b(next input|previous input|clear input|clearinput|submit form)(?:[.,!?]*)?\b/gi);
+
     
     for (let i = 0; i < segments.length; i++) {
       const segment = segments[i].trim();
@@ -38,17 +41,18 @@ export function useWebSocketASR({ commands = [], onTranscription, onFlushText })
       if (!segment) continue;
       
       const lowerSegment = segment.toLowerCase();
+      const cleanSegment = lowerSegment.replace(/[.,!?]+$/, ''); // Remove trailing punctuation
       
-      if (lowerSegment === 'next input') {
+      if (cleanSegment === 'next input') {
         currentFieldIndex = Math.min(currentFieldIndex + 1, fieldNames.length - 1);
         formState.commands.push('next input');
-      } else if (lowerSegment === 'previous input') {
+      } else if (cleanSegment === 'previous input') {
         currentFieldIndex = Math.max(currentFieldIndex - 1, 0);
         formState.commands.push('previous input');
-      } else if (lowerSegment === 'clear input' || lowerSegment === 'clearinput') {
+      } else if (cleanSegment === 'clear input' || cleanSegment === 'clearinput') {
         formState.fields[fieldNames[currentFieldIndex]] = '';
         formState.commands.push('clear input');
-      } else if (lowerSegment === 'submit form') {
+      } else if (cleanSegment === 'submit form') {
         formState.commands.push('submit form');
       } else {
         // Regular text - add to current field
@@ -74,7 +78,7 @@ export function useWebSocketASR({ commands = [], onTranscription, onFlushText })
           // Replace multiple spaces with single space
           .replace(/\s+/g, ' ')
           // Remove trailing periods/commas that appear before spaces
-          //.replace(/\s*[.,]+\s+/g, ' ')
+          .replace(/\s*[.,]+\s+/g, ' ')
           // Final trim
           .trim();
       }

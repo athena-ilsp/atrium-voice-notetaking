@@ -350,13 +350,21 @@ export default function VoiceControlledForm() {
     transcript, 
     listening, 
     startListening: startWebSocketListening, 
-    stopListening: stopWebSocketListening
+    stopListening: stopWebSocketListening,
+    resetTranscript
   } = useWebSocketASR({ commands });
 
   // Store the stopWebSocketListening function in the ref
   useEffect(() => {
     stopListeningRef.current = stopWebSocketListening;
   }, [stopWebSocketListening]);
+
+  // 🧹 Clear transcript when form is successfully submitted to prevent "submit form" command from sticking
+  useEffect(() => {
+    if (submitted) {
+      resetTranscript();
+    }
+  }, [submitted, resetTranscript]);
 
   // Handler for listening toggle
   const handleListeningToggle = async () => {
