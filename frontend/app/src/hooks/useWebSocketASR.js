@@ -17,44 +17,6 @@ export function useWebSocketASR({ commands = [], onTranscription, onFlushText })
     commandsRef.current = commands;
   }, [commands]);
 
-  
-    // 🧠 BRAIN'S STATELESS TRANSCRIPT PARSER - Conquer the world with simplicity!
-  const processTranscription = useCallback((currentTranscript) => {
-    console.log(`🧠 Brain analyzing transcript: "${currentTranscript}"`);
-    
-    setTranscript(currentTranscript);
-    
-    if (onTranscription) {
-      onTranscription(currentTranscript);
-    }
-
-    // Skip if this is the same transcript as the last one (exact duplicate)
-    if (currentTranscript === lastTranscriptRef.current) {
-      console.log(`⏭️ Same transcript, skipping: "${currentTranscript}"`);
-      return;
-    }
-
-    // 🌟 THE MAGIC: Parse entire transcript and rebuild form state from scratch
-    const formState = parseTranscriptToFormState(currentTranscript);
-    
-    // Execute any commands found
-    if (formState.commands.length > 0) {
-      console.log(`🎯 Executing commands: ${formState.commands.join(', ')}`);
-      executeCommands(formState.commands);
-    }
-
-    // Send complete form state to callback (if we have a wildcard handler)
-    const currentCommands = commandsRef.current;
-    const wildcardCommand = currentCommands.find(cmd => cmd.command === "*");
-    
-    if (wildcardCommand) {
-      console.log(`🎨 Rebuilding form:`, formState.fields);
-      wildcardCommand.callback(formState);
-    }
-
-    lastTranscriptRef.current = currentTranscript;
-  }, [onTranscription]);
-
   // 🧠 Parse entire transcript into complete form state
   const parseTranscriptToFormState = useCallback((transcript) => {
     const fieldNames = ['title', 'description', 'interpretation'];
@@ -62,6 +24,8 @@ export function useWebSocketASR({ commands = [], onTranscription, onFlushText })
     
     const formState = {
       fields: { title: '', description: '', interpretation: '' },
+      currentFieldIndex: 0, // 🎯 Add current field tracking
+      currentField: 'title', // 🎯 Add current field name
       commands: []
     };
 
@@ -101,6 +65,25 @@ export function useWebSocketASR({ commands = [], onTranscription, onFlushText })
       }
     }
     
+    // 🧽 CLEAN UP TEXT ARTIFACTS - Remove duplicates and trailing punctuation
+    for (const fieldName of fieldNames) {
+      if (formState.fields[fieldName]) {
+        formState.fields[fieldName] = formState.fields[fieldName]
+          // Remove leading punctuation (periods, commas at start)
+          .replace(/^\s*[.,]+\s*/, '')
+          // Replace multiple spaces with single space
+          .replace(/\s+/g, ' ')
+          // Remove trailing periods/commas that appear before spaces
+          //.replace(/\s*[.,]+\s+/g, ' ')
+          // Final trim
+          .trim();
+      }
+    }
+    
+    // Update final field state
+    formState.currentFieldIndex = currentFieldIndex;
+    formState.currentField = fieldNames[currentFieldIndex];
+    
     return formState;
   }, []);
 
@@ -116,6 +99,43 @@ export function useWebSocketASR({ commands = [], onTranscription, onFlushText })
       }
     }
   }, []);
+
+  // 🧠 BRAIN'S STATELESS TRANSCRIPT PARSER - Conquer the world with simplicity!
+  const processTranscription = useCallback((currentTranscript) => {
+    console.log(`🧠 transcript: "${currentTranscript}"`);
+    
+    setTranscript(currentTranscript);
+    
+    if (onTranscription) {
+      onTranscription(currentTranscript);
+    }
+
+    // Skip if this is the same transcript as the last one (exact duplicate)
+    if (currentTranscript === lastTranscriptRef.current) {
+      console.log(`⏭️ Same transcript, skipping: "${currentTranscript}"`);
+      return;
+    }
+
+    // 🌟 THE MAGIC: Parse entire transcript and rebuild form state from scratch
+    const formState = parseTranscriptToFormState(currentTranscript);
+    
+    // Execute any commands found
+    if (formState.commands.length > 0) {
+      console.log(`🎯 Executing commands: ${formState.commands.join(', ')}`);
+      executeCommands(formState.commands);
+    }
+
+    // Send complete form state to callback (if we have a wildcard handler)
+    const currentCommands = commandsRef.current;
+    const wildcardCommand = currentCommands.find(cmd => cmd.command === "*");
+    
+    if (wildcardCommand) {
+      console.log(`Rebuilding form:`, formState.fields);
+      wildcardCommand.callback(formState);
+    }
+
+    lastTranscriptRef.current = currentTranscript;
+  }, [onTranscription, parseTranscriptToFormState, executeCommands]);
 
   // Get WebSocket URL from environment variables
   const getWebSocketUrl = () => {

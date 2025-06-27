@@ -20,13 +20,13 @@ import { logAudioSupportInfo } from '../utils/audioSupport';
 export default function VoiceControlledForm() {
   const [formData, setFormData] = useState({ title: '', description: '', interpretation: '' });
   const [initialFormData, setInitialFormData] = useState({ title: '', description: '', interpretation: '' });
-  const [focusedField, setFocusedField] = useState('title');
+  const [focusedField, setFocusedField] = useState('title'); // 🧠 Will be replaced by transcript-derived focus
   const [browserSupported, setBrowserSupported] = useState(true);
   const [cursorPositions, setCursorPositions] = useState({ title: 0, description: 0, interpretation: 0 });
   const [submitted, setSubmitted] = useState(false);
   const [formModified, setFormModified] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
-  const [recordingEnabled, setRecordingEnabled] = useState(true);
+  const [recordingEnabled] = useState(true); // Always enabled, no setter needed
   const [isStopping, setIsStopping] = useState(false);
   const [submitError, setSubmitError] = useState('');
   const [isEditMode, setIsEditMode] = useState(false);
@@ -164,12 +164,18 @@ export default function VoiceControlledForm() {
   }, [formData]);
 
   const moveFocus = useCallback((direction) => {
-    const fieldNames = Object.keys(fieldRefs);
+    const fieldNames = ['title', 'description', 'interpretation'];
     const currentIndex = fieldNames.indexOf(focusedField);
     const newIndex = currentIndex + direction;
     if (newIndex >= 0 && newIndex < fieldNames.length) {
       setFocusedField(fieldNames[newIndex]);
-      fieldRefs[fieldNames[newIndex]].current.focus();
+    }
+  }, [focusedField]);
+  
+  // 🎯 Apply actual focus when transcript determines current field
+  useEffect(() => {
+    if (fieldRefs[focusedField]?.current) {
+      fieldRefs[focusedField].current.focus();
     }
   }, [focusedField]);
 
@@ -281,10 +287,13 @@ export default function VoiceControlledForm() {
 
   // 🧠 BRAIN'S STATELESS FORM UPDATER - Rebuild entire form from transcript!
   const updateFormFromTranscript = useCallback((formState) => {
-    console.log("🎨 Brain rebuilding form from transcript:", formState.fields);
+    console.log("🎨 Brain rebuilding form from transcript:", formState);
 
     // Set the entire form state at once - stateless and deterministic!
     setFormData(formState.fields);
+
+    // 🎯 Set focus based on transcript parsing - no more race conditions!
+    setFocusedField(formState.currentField);
 
     // Update form modification status
     const hasChanged = 
@@ -294,8 +303,7 @@ export default function VoiceControlledForm() {
     
     setFormModified(hasChanged);
 
-    // No cursor tracking needed - form is rebuilt completely!
-    console.log("✨ Form conquered by Brain's elegant simplicity!");
+    console.log(`✨ Form conquered! Current field: ${formState.currentField}`);
   }, [initialFormData]);
 
   // Store stopWebSocketListening in a ref to avoid circular dependency
@@ -473,7 +481,7 @@ export default function VoiceControlledForm() {
             >
               Reset
             </button> */}
-            {/* Recording toggle switch */}
+            {/* Recording toggle switch - Hidden (always on)
             <span className="mr-2 font-medium text-gray-700">Audio Recording: </span>
             <Switch
               checked={recordingEnabled}
@@ -486,7 +494,8 @@ export default function VoiceControlledForm() {
         className={`pointer-events-none inline-block size-5 rounded-full bg-white shadow-lg ring-0 transition duration-200 ease-in-out ${recordingEnabled ? 'translate-x-7' : 'translate-x-1'}`}
       />
             </Switch>
-            <span className="ml-2 text-xs text-gray-500">{recordingEnabled ? 'On' : 'Off'}</span> 
+            <span className="ml-2 text-xs text-gray-500">{recordingEnabled ? 'On' : 'Off'}</span>
+            */} 
           </div>
 
 

@@ -20,7 +20,11 @@ export default function FormSubmissionsTable() {
       setError(null);
       try {
         const apiBase = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:9500').trim();
-        const sheets = await authenticatedFetchJson(`${apiBase}/context-sheets/`, {}, logout);
+        const sheetsFull = await authenticatedFetchJson(`${apiBase}/context-sheets/`, {}, logout);
+        // filter them by curr user
+        const userInfo=JSON.parse(localStorage.getItem('user_info'));
+        const userID= userInfo.id;
+        const sheets = sheetsFull.filter(item => item.created_by === userID);
         setData(sheets);
       } catch (err) {
         // Only show error if it's not an authentication error
