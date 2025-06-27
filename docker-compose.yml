@@ -42,9 +42,28 @@ services:
       - SSL_ENABLED=${SSL_ENABLED:-false}
       - DOMAIN_NAME=${DOMAIN_NAME:-localhost}
     volumes:
-      # Mount SSL certificates if available
-      - ${SSL_CERT_PATH:-./certs}:/etc/nginx/ssl:ro
+      # Mount SSL certificates from shared volume
+      - certbot_certs:/etc/nginx/ssl:ro
+      # Mount webroot for ACME challenge
+      - certbot_webroot:/var/www/certbot:ro
     depends_on:
       - backend
+
+  # Certbot service for SSL certificate management
+  certbot:
+    image: certbot/certbot:latest
+    container_name: archeonotes_certbot
+    profiles:
+      - ssl
+    volumes:
+      - certbot_certs:/etc/letsencrypt
+      - certbot_webroot:/var/www/certbot
+    environment:
+      - DOMAIN_NAME=${DOMAIN_NAME:-localhost}
+      - SSL_EMAIL=${SSL_EMAIL:-}
+    entrypoint: "/bin/sh -c 'trap exit TERM; while :; do certbot renew --webroot --webroot-path=/var/www/certbot --quiet; sleep 168h & wait $${!}; done;'"
+
 volumes:
   postgres_data:
+  certbot_certs:
+  certbot_webroot:

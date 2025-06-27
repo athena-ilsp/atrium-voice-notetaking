@@ -9,7 +9,7 @@ This guide explains how to deploy the Voice Note Taking App with optional SSL/TL
 The easiest way to deploy the application is using the interactive setup script:
 
 ```bash
-# On Linux/macOS
+# On Linux/macOS/Git Bash
 ./setup.sh
 
 # On Windows (using Git Bash or WSL)
@@ -19,7 +19,7 @@ bash setup.sh
 The script will prompt you for:
 - Domain name (use `localhost` for local development)
 - Whether to enable SSL/TLS (HTTPS)
-- SSL certificate paths (if SSL is enabled)
+- SSL certificate options (containerized Let's Encrypt recommended)
 - Port configurations
 - Database settings
 
@@ -54,33 +54,55 @@ docker compose up --build -d
 
 ## SSL/TLS Configuration
 
-### Automated Let's Encrypt Setup (Recommended for Production)
+### ⭐ Containerized Let's Encrypt Setup (Recommended for Production)
 
-The application includes an automated Let's Encrypt SSL setup script:
+**NEW**: The application now includes a fully containerized SSL setup that runs entirely within Docker containers:
 
 ```bash
 # Interactive setup (recommended)
 ./setup.sh
-# When prompted, choose to enable SSL and use the Let's Encrypt automation
+# When prompted, choose to enable SSL and use the containerized Let's Encrypt automation
 
 # Or run SSL setup directly
+./scripts/ssl-setup-containerized.sh -d yourdomain.com -e your@email.com
+```
+
+**Benefits of the containerized approach:**
+- ✅ **No host dependencies** - No need to install certbot on the host system
+- ✅ **No root access required** - Runs entirely in containers
+- ✅ **Better security** - Isolated certificate management
+- ✅ **Easier deployment** - Works in any Docker environment
+- ✅ **Auto-renewal built-in** - Handles certificate renewal automatically
+- ✅ **Cloud-friendly** - Perfect for containerized deployments
+
+The containerized script will:
+1. **Start the application in HTTP mode** for initial certificate validation
+2. **Use webroot challenge method** (no need to stop containers)
+3. **Obtain SSL certificates** using the official certbot container
+4. **Configure auto-renewal** within the certbot container
+5. **Restart the application** with SSL enabled
+
+### Legacy Host-Based Let's Encrypt Setup
+
+⚠️ **Legacy Option**: The old host-based SSL setup is still available but not recommended:
+
+```bash
+# Legacy approach (requires sudo and host-level certbot installation)
 sudo ./scripts/ssl-setup.sh -d yourdomain.com -e your@email.com
 ```
 
-The script will:
-1. **Install certbot** (if not already installed)
-2. **Obtain SSL certificates** from Let's Encrypt
-3. **Configure auto-renewal** (runs weekly via cron)
-4. **Update your .env configuration** automatically
-5. **Start the application** with SSL enabled
+**Limitations of the legacy approach:**
+- ❌ Requires installing certbot on host system
+- ❌ Needs root/sudo access
+- ❌ Uses standalone mode (requires stopping containers)
+- ❌ Sets up host-level cron jobs
+- ❌ More complex in containerized environments
 
 ### Manual SSL Setup
 
 If you prefer to use existing certificates:
 
-1. **Place Certificates**: Put your certificates in a directory (e.g., `./certs/`)
-   - `fullchain.pem` (or `certificate.pem`)
-   - `privkey.pem` (or `private.key`)
+1. **Mount Certificates**: The containerized approach uses Docker volumes for certificate storage
 2. **Run Setup**: Use the setup script and enable SSL when prompted
 3. **Configure Domain**: Set your actual domain name
 
@@ -92,11 +114,34 @@ For local development, you can:
 
 ## Architecture
 
-The application uses a multi-stage Docker build:
+The application uses a multi-container setup:
 
-1. **Build Stage**: Compiles the React frontend using Node.js
-2. **Production Stage**: Serves the built frontend using nginx
-3. **Configuration**: nginx switches between HTTP and HTTPS based on environment variables
+### Containers
+
+1. **Frontend (nginx)**: Serves the React application and handles SSL termination
+2. **Backend (Python/FastAPI)**: Provides the API endpoints
+3. **Database (PostgreSQL)**: Stores application data
+4. **Certbot (optional)**: Manages SSL certificates automatically
+
+### SSL Certificate Management
+
+The new containerized approach uses:
+- **Shared volumes** for certificate storage between certbot and nginx
+- **Webroot challenge** method (no container restarts needed)
+- **Automatic renewal** weekly within the certbot container
+
+```
+┌─────────────────┐    ┌─────────────────┐
+│     nginx       │    │     certbot     │
+│   (frontend)    │◄──►│  (SSL certs)    │
+└─────────────────┘    └─────────────────┘
+         │                       │
+         ▼                       ▼
+┌─────────────────┐    ┌─────────────────┐
+│   Docker Volume │    │   Docker Volume │
+│  certbot_certs  │    │ certbot_webroot │
+└─────────────────┘    └─────────────────┘
+```
 
 ## Ports
 
@@ -114,7 +159,6 @@ The application uses a multi-stage Docker build:
 | `DOMAIN_NAME`          | Domain name for the application    | `localhost` |
 | `FRONTEND_HTTP_PORT`   | HTTP port for frontend             | `8080`      |
 | `FRONTEND_HTTPS_PORT`  | HTTPS port for frontend            | `8443`      |
-| `SSL_CERT_PATH`        | Path to SSL certificates           | `./certs`   |
 | `SSL_EMAIL`            | Email for Let's Encrypt            | -           |
 | `SERVER_PORT`          | Backend server port                | `9500`      |
 | `SERVER_HOST`          | Backend server host                | `0.0.0.0`   |
@@ -126,15 +170,25 @@ The application uses a multi-stage Docker build:
 
 ## Commands
 
+### Setup Commands
 ```bash
 # Interactive setup (recommended)
 ./setup.sh
 
-# Manual start
+# Containerized SSL setup (recommended)
+./scripts/ssl-setup-containerized.sh -d yourdomain.com -e your@email.com
+
+# Legacy SSL setup (not recommended)
+sudo ./scripts/ssl-setup.sh -d yourdomain.com -e your@email.com
+```
+
+### Application Management
+```bash
+# Start application
 docker compose up --build -d
 
-# SSL setup (production)
-sudo ./scripts/ssl-setup.sh -d yourdomain.com -e your@email.com
+# Start with SSL profile (includes certbot for auto-renewal)
+docker compose --profile ssl up --build -d
 
 # View logs
 docker compose logs -f
@@ -148,19 +202,55 @@ docker compose up --build -d
 # View specific service logs
 docker compose logs -f frontend
 docker compose logs -f backend
+docker compose logs -f certbot
+```
 
-# Test SSL renewal
+### SSL Certificate Management (Containerized)
+```bash
+# View renewal logs
+docker compose logs certbot
+
+# Restart auto-renewal service
+docker compose restart certbot
+
+# List certificates
+docker compose run --rm certbot certificates
+
+# Test renewal (dry run)
+docker compose run --rm certbot renew --dry-run
+
+# Force renewal
+docker compose run --rm certbot renew --force-renewal
+
+# Run certbot interactively
+docker compose run --rm --entrypoint="" certbot sh
+```
+
+### Legacy SSL Commands
+```bash
+# Test legacy SSL renewal
 sudo /usr/local/bin/renew-voice-app-ssl.sh
 
-# Monitor SSL renewal logs
+# Monitor legacy SSL renewal logs
 tail -f /var/log/letsencrypt-renewal.log
+```
 
-# Backup operations (see Backup & Restore section)
-./backup-restore.sh backup              # Create timestamped backup
-./backup-restore.sh backup before-upgrade # Create named backup
-./backup-restore.sh list                 # List available backups
-./backup-restore.sh restore backup_name  # Restore from backup
-./backup-restore.sh cleanup             # Remove old backups
+### Backup Operations
+```bash
+# Create timestamped backup
+./backup-restore.sh backup
+
+# Create named backup
+./backup-restore.sh backup before-upgrade
+
+# List available backups
+./backup-restore.sh list
+
+# Restore from backup
+./backup-restore.sh restore backup_name
+
+# Clean up old backups
+./backup-restore.sh cleanup
 ```
 
 ## Backup & Restore
@@ -190,59 +280,13 @@ The `backup-restore.sh` script provides easy backup and restore operations:
 
 ### What Gets Backed Up
 
-The script creates three types of backups:
+The script creates comprehensive backups including:
 
-1. **Database Backup**: PostgreSQL dump (`.sql` file)
-2. **Files Backup**: Uploaded files from `backend/uploads/` (`.tar.gz` file)
-3. **Volume Backup**: Raw Docker volume backup (`.tar.gz` file)
-
-### Automated Backups (Recommended for Production)
-
-Set up automated daily backups using cron jobs:
-
-```bash
-# Edit crontab
-crontab -e
-
-# Add these lines for automated backups:
-
-# Daily backup at 2:00 AM
-0 2 * * * cd /path/to/voice-note-taking-app && ./backup-restore.sh backup >/dev/null 2>&1
-
-# Weekly cleanup at 3:00 AM on Sundays (removes backups older than 30 days)
-0 3 * * 0 cd /path/to/voice-note-taking-app && ./backup-restore.sh cleanup >/dev/null 2>&1
-
-# Optional: Monthly named backup on 1st of each month at 1:00 AM
-0 1 1 * * cd /path/to/voice-note-taking-app && ./backup-restore.sh backup monthly-$(date +\%Y\%m) >/dev/null 2>&1
-```
-
-**Example with logging:**
-
-```bash
-# Add these lines to crontab for backups with logging:
-
-# Daily backup at 2:00 AM with logging
-0 2 * * * cd /path/to/voice-note-taking-app && ./backup-restore.sh backup >> /var/log/voice-app-backup.log 2>&1
-
-# Weekly cleanup with logging
-0 3 * * 0 cd /path/to/voice-note-taking-app && ./backup-restore.sh cleanup >> /var/log/voice-app-backup.log 2>&1
-```
-
-### Backup Storage
-
-- **Location**: All backups are stored in the `./backups/` directory
-- **Naming**: Files are named with timestamps (e.g., `db_backup_20231225_120000.sql`)
-- **Retention**: Automated cleanup removes backups older than 30 days
-- **Size**: Backup sizes are displayed when created and listed
-
-### Restore Process
-
-When restoring:
-
-1. **Safety Check**: The script asks for confirmation before overwriting existing data
-2. **Database**: Drops and recreates the database, then imports the backup
-3. **Files**: Replaces the uploads directory with backed-up files
-4. **Restart**: Automatically restarts Docker containers after restore
+1. **Database**: Complete PostgreSQL database dump
+2. **Uploads**: User-uploaded files from the backend
+3. **Configuration**: Environment variables and settings
+4. **SSL Certificates**: Both legacy (host-based) and containerized certificates
+5. **Docker Volumes**: All persistent data volumes
 
 ### Backup Best Practices
 
@@ -270,14 +314,24 @@ docker compose exec -T db psql -U archeonotes -d archeonotes < manual_backup.sql
 
 ### SSL Certificate Issues
 
-If you encounter SSL certificate issues:
+#### Containerized SSL Issues
+
+If you encounter issues with the containerized SSL setup:
+
+1. **Check container logs**: `docker compose logs certbot`
+2. **Verify domain accessibility**: Ensure your domain resolves to the server
+3. **Check webroot**: `docker compose exec frontend ls -la /var/www/certbot`
+4. **Test certificate request**: `docker compose run --rm certbot renew --dry-run`
+5. **Manual certificate check**: `docker compose run --rm certbot certificates`
+
+#### Legacy SSL Issues
+
+For the legacy SSL setup:
 
 1. **Check Certificate Files**: Ensure `fullchain.pem` and `privkey.pem` exist in the certificate directory
 2. **Check Permissions**: Make sure the certificate files are readable
 3. **Check Paths**: Verify the `SSL_CERT_PATH` points to the correct directory
-4. **Domain Requirements**: Let's Encrypt requires a real domain (not localhost) and DNS pointing to your server
-5. **Test Locally**: Try with `SSL_ENABLED=false` first
-6. **Check Renewal**: Verify auto-renewal with `sudo /usr/local/bin/renew-voice-app-ssl.sh`
+4. **Check Renewal**: Verify auto-renewal with `sudo /usr/local/bin/renew-voice-app-ssl.sh`
 
 ### Let's Encrypt Issues
 
@@ -287,6 +341,7 @@ Common Let's Encrypt problems:
 - **Port 80 blocked**: Let's Encrypt needs port 80 accessible during certificate issuance
 - **Rate limits**: Let's Encrypt has rate limits (5 certificates per domain per week)
 - **Email required**: Valid email address is required for Let's Encrypt registration
+- **Webroot access**: Ensure nginx can serve files from `/var/www/certbot`
 
 ### Port Conflicts
 
@@ -307,29 +362,33 @@ If the Docker build fails:
 ## Production Considerations
 
 ### Security
-- **SSL/TLS**: Always use HTTPS in production (automated with Let's Encrypt)
+- **SSL/TLS**: Always use HTTPS in production (containerized Let's Encrypt recommended)
 - **Environment Variables**: Use Docker secrets or external configuration for sensitive data
 - **Database Security**: Change default PostgreSQL passwords
 - **Firewall**: Configure firewall to only allow necessary ports
+- **Container Security**: Keep base images updated
 
 ### Scaling & Performance
 - **Reverse Proxy**: Consider using a reverse proxy (nginx, Traefik) for load balancing
 - **SSL Termination**: SSL can be terminated at the reverse proxy level
 - **CDN**: Use a CDN for static assets in production
 - **Database**: Consider PostgreSQL connection pooling for high traffic
+- **Container Orchestration**: Consider Kubernetes for large-scale deployments
 
 ### Monitoring & Maintenance
 - **Monitoring**: Add monitoring and logging for production deployments
-- **Backups**: Set up database backups for PostgreSQL (see Backup & Restore section)
+- **Backups**: Set up automated database backups (see Backup & Restore section)
 - **SSL Monitoring**: Monitor SSL certificate expiration (auto-renewal should handle this)
 - **Health Checks**: Use the `/health` endpoint for monitoring
 - **Log Rotation**: Configure log rotation for Docker logs
+- **Volume Management**: Monitor Docker volume usage
 
 ### Deployment Strategies
 - **Domain Setup**: Ensure DNS A record points to your server before SSL setup
 - **Staging Environment**: Test deployments in a staging environment first
 - **Zero-Downtime**: Use `docker compose up -d` for zero-downtime deployments
 - **Rollback**: Keep previous images for quick rollback if needed
+- **CI/CD**: Consider setting up continuous integration and deployment
 
 ## Quick Reference
 
@@ -339,32 +398,47 @@ If the Docker build fails:
 # Choose localhost domain and HTTP only
 ```
 
-### Production Deployment
+### Production Deployment (Containerized SSL - Recommended)
 ```bash
 # Step 1: Point your domain's DNS to the server
 # Step 2: Run setup
 ./setup.sh
-# Choose your domain and enable SSL with Let's Encrypt automation
+# Choose your domain and enable SSL with containerized Let's Encrypt automation
 
 # Or manually:
+./scripts/ssl-setup-containerized.sh -d yourdomain.com -e admin@yourdomain.com
+```
+
+### Production Deployment (Legacy SSL)
+```bash
+# Step 1: Point your domain's DNS to the server  
+# Step 2: Run legacy setup
 sudo ./scripts/ssl-setup.sh -d yourdomain.com -e admin@yourdomain.com
 ```
 
 ### File Structure
 ```
 voice-note-taking-app/
-├── setup.sh                    # Interactive setup script
-├── scripts/ssl-setup.sh        # Let's Encrypt automation
-├── docker-compose.yml          # Docker services
-├── .env                        # Environment configuration
-├── certs/                      # SSL certificates (auto-created)
+├── setup.sh                           # Interactive setup script
+├── scripts/
+│   ├── ssl-setup-containerized.sh     # Containerized SSL automation (recommended)
+│   └── ssl-setup.sh                   # Legacy host-based SSL setup
+├── docker-compose.yml                 # Docker services configuration
+├── .env                               # Environment configuration
 ├── frontend/
-│   ├── Dockerfile              # Multi-stage build
-│   ├── nginx.conf              # HTTP configuration
-│   ├── nginx-ssl.conf          # HTTPS configuration
-│   └── switch-config.sh        # Runtime config switcher
+│   ├── Dockerfile                     # Multi-stage build
+│   ├── nginx.conf                     # HTTP configuration
+│   ├── nginx-ssl.conf                 # HTTPS configuration
+│   └── switch-config.sh               # Runtime config switcher
 └── backend/
-    └── Dockerfile              # Backend container
+    └── Dockerfile                     # Backend container
+```
+
+### Docker Volumes (Containerized SSL)
+```
+certbot_certs    # SSL certificates storage
+certbot_webroot  # ACME challenge files
+postgres_data    # Database storage
 ```
 
 ### Default URLs
@@ -372,4 +446,16 @@ voice-note-taking-app/
 - **Production HTTP**: http://yourdomain.com:8080 (redirects to HTTPS)
 - **Production HTTPS**: https://yourdomain.com:8443
 - **Backend API**: http://localhost:9500
-- **Health Check**: http://localhost:8080/health 
+- **Health Check**: http://localhost:8080/health
+
+### SSL Setup Comparison
+
+| Feature | Containerized (Recommended) | Legacy |
+|---------|----------------------------|--------|
+| Host dependencies | ✅ None | ❌ Requires certbot installation |
+| Root access | ✅ Not required | ❌ Requires sudo |
+| Container isolation | ✅ Fully containerized | ❌ Mixed host/container |
+| Auto-renewal | ✅ Built-in container | ❌ Host-level cron |
+| Cloud deployment | ✅ Perfect fit | ❌ Complex |
+| Security | ✅ Better isolation | ❌ Host-level access |
+| Maintenance | ✅ Simple | ❌ More complex | 

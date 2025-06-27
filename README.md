@@ -38,17 +38,63 @@ The long-term goal is to make ArcheoNotes open-source, allowing researchers to d
 🔹 **Exporting to structured reports** for post-processing.  
 🔹 Compliance with **GDPR and regional data retention policies** (e.g., Swedish universities: 10-year audio storage).  
 
-## Project structure
+## **Deployment**
+
+### **Quick Start**
+Use the interactive setup script for easy deployment:
 
 ```bash
-/archeonotes-project
-│── .env
-│── docker-compose.yml
-│── /backend
-│   │── main.py
-│   │── requirements.txt
-│   │── Dockerfile
-│   │── (other FastAPI-related files)
-│── /frontend
-│   │── (React files)
+./setup.sh
+```
+
+The script will guide you through:
+- Domain configuration (use `localhost` for local development)
+- SSL/TLS setup with **containerized Let's Encrypt** (recommended for production)
+- Port and database configurations
+
+### **SSL/HTTPS Setup**
+The application uses a **fully containerized SSL approach** for production deployments:
+
+✅ **Benefits:**
+- No host dependencies (no need to install certbot)
+- No root/sudo access required
+- Automatic certificate renewal via dedicated container
+- Cloud-friendly and container-native
+- Zero-downtime certificate management
+
+```bash
+# Containerized SSL setup (recommended)
+./scripts/ssl-setup-containerized.sh -d yourdomain.com -e your@email.com
+
+# Manual certificate management (if you have existing certificates)
+sudo ./scripts/ssl-setup.sh -d yourdomain.com -e your@email.com
+```
+
+### **Container Architecture**
+- **Frontend (nginx)**: Serves React app and handles SSL termination
+- **Backend (Python/FastAPI)**: Provides API endpoints  
+- **Database (PostgreSQL)**: Stores application data
+- **Certbot (optional)**: Manages SSL certificates automatically
+
+For detailed deployment instructions, see [DEPLOYMENT.md](DEPLOYMENT.md).
+
+---
+
+## **Project Structure**
+
+```bash
+voice-note-taking-app/
+├── setup.sh                           # Interactive setup script
+├── docker-compose.yml                 # Multi-container configuration
+├── scripts/
+│   ├── ssl-setup-containerized.sh     # Containerized SSL automation (recommended)
+│   └── ssl-setup.sh                   # Manual certificate management
+├── frontend/
+│   ├── Dockerfile                     # Multi-stage React build
+│   ├── nginx.conf / nginx-ssl.conf    # Web server configurations
+│   └── app/                           # React application
+└── backend/
+    ├── Dockerfile                     # Python/FastAPI container
+    ├── server.py                      # Main application
+    └── requirements.txt               # Python dependencies
 ```

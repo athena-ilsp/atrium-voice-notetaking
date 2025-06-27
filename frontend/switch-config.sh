@@ -16,10 +16,20 @@ echo "DOMAIN_NAME: $DOMAIN_NAME"
 if [ "$SSL_ENABLED" = "true" ]; then
     echo "🔒 Using HTTPS configuration"
     
-    # Check if SSL certificates exist
-    if [ ! -f "/etc/nginx/ssl/fullchain.pem" ] || [ ! -f "/etc/nginx/ssl/privkey.pem" ]; then
-        echo "❌ SSL certificates not found! Please mount SSL certificates to /etc/nginx/ssl/"
-        echo "Expected files:"
+    # Check if SSL certificates exist (try both locations)
+    if [ -f "/etc/nginx/ssl/live/$DOMAIN_NAME/fullchain.pem" ] && [ -f "/etc/nginx/ssl/live/$DOMAIN_NAME/privkey.pem" ]; then
+        echo "✅ Found Let's Encrypt certificates for $DOMAIN_NAME"
+        # Create symlinks for nginx to find certificates
+        ln -sf "/etc/nginx/ssl/live/$DOMAIN_NAME/fullchain.pem" /etc/nginx/ssl/fullchain.pem
+        ln -sf "/etc/nginx/ssl/live/$DOMAIN_NAME/privkey.pem" /etc/nginx/ssl/privkey.pem
+    elif [ -f "/etc/nginx/ssl/fullchain.pem" ] && [ -f "/etc/nginx/ssl/privkey.pem" ]; then
+        echo "✅ Found existing SSL certificates"
+    else
+        echo "❌ SSL certificates not found! Please ensure certificates are available"
+        echo "Expected locations:"
+        echo "  - /etc/nginx/ssl/live/$DOMAIN_NAME/fullchain.pem"
+        echo "  - /etc/nginx/ssl/live/$DOMAIN_NAME/privkey.pem"
+        echo "  OR"
         echo "  - /etc/nginx/ssl/fullchain.pem"
         echo "  - /etc/nginx/ssl/privkey.pem"
         exit 1

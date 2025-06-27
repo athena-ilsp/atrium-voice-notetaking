@@ -108,12 +108,12 @@ if prompt_yes_no "Enable SSL/TLS (HTTPS)?" "${SSL_ENABLED:-n}"; then
         echo "  - privkey.pem (or private.key)"
         echo ""
         echo -e "${YELLOW}💡 Options to obtain SSL certificates:${NC}"
-        echo "   1. Use our Let's Encrypt automation script: sudo ./scripts/ssl-setup.sh"
-        echo "   2. Manually place certificates in $SSL_CERT_PATH"
-        echo "   3. Use existing certificates from /etc/letsencrypt/live/your-domain/"
+        echo "   1. Use our containerized Let's Encrypt automation: ./scripts/ssl-setup-containerized.sh"
+        echo "   2. Use manual certificate management: sudo ./scripts/ssl-setup.sh"
+        echo "   3. Manually place certificates in the certbot_certs Docker volume"
         echo ""
         
-        if prompt_yes_no "Would you like to run the Let's Encrypt automation script now?" "y"; then
+        if prompt_yes_no "Would you like to run the containerized Let's Encrypt automation now?" "y"; then
             if [ "$DOMAIN_NAME" = "localhost" ]; then
                 echo -e "${RED}❌ Cannot use Let's Encrypt with localhost${NC}"
                 echo "Please use a real domain name or provide existing certificates"
@@ -130,13 +130,16 @@ if prompt_yes_no "Enable SSL/TLS (HTTPS)?" "${SSL_ENABLED:-n}"; then
                     exit 1
                 fi
                 
-                echo -e "${YELLOW}🔄 Running Let's Encrypt setup...${NC}"
-                echo "This will run: sudo ./scripts/ssl-setup.sh -d $DOMAIN_NAME -e $SSL_EMAIL"
+                echo -e "${YELLOW}🔄 Running containerized Let's Encrypt setup...${NC}"
+                echo "This will run: ./scripts/ssl-setup-containerized.sh -d $DOMAIN_NAME -e $SSL_EMAIL"
                 
-                if [ -f "./scripts/ssl-setup.sh" ]; then
-                    sudo bash ./scripts/ssl-setup.sh -d "$DOMAIN_NAME" -e "$SSL_EMAIL"
+                if [ -f "./scripts/ssl-setup-containerized.sh" ]; then
+                    bash ./scripts/ssl-setup-containerized.sh -d "$DOMAIN_NAME" -e "$SSL_EMAIL"
                     if [ $? -eq 0 ]; then
                         echo -e "${GREEN}✅ SSL certificates obtained successfully!${NC}"
+                        # Exit here since the SSL script already started the application
+                        echo -e "${GREEN}✨ Setup complete! Your application is running with SSL.${NC}"
+                        exit 0
                     else
                         echo -e "${RED}❌ SSL setup failed${NC}"
                         if prompt_yes_no "Continue without SSL?" "n"; then
@@ -146,7 +149,7 @@ if prompt_yes_no "Enable SSL/TLS (HTTPS)?" "${SSL_ENABLED:-n}"; then
                         fi
                     fi
                 else
-                    echo -e "${RED}❌ SSL setup script not found at ./scripts/ssl-setup.sh${NC}"
+                    echo -e "${RED}❌ SSL setup script not found at ./scripts/ssl-setup-containerized.sh${NC}"
                     if prompt_yes_no "Continue anyway? (SSL will fail to start)" "n"; then
                         echo -e "${YELLOW}⚠️  Continuing with missing certificates...${NC}"
                     else
