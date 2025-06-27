@@ -24,8 +24,12 @@ export default function FormSubmissionsTable() {
                     },
                 });
                 if (!response.ok) throw new Error('Failed to fetch context sheets');
-                const sheets = await response.json();
-                setData(sheets);
+                const sheetsFull = await response.json();
+                const userInfo=JSON.parse(localStorage.getItem('user_info'));
+                const userID= userInfo.id;
+                const sheets = sheetsFull.filter(item => item.created_by === userID);
+                setData(sheets);                
+                
             } catch (err) {
                 setError(err.message);
             } finally {
