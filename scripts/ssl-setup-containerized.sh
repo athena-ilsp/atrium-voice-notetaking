@@ -221,8 +221,8 @@ cleanup_docker_state() {
     # Remove any containers that might be stuck
     docker rm -f archeonotes_backend archeonotes_frontend voice-note-taking-app-db-1 2>/dev/null || true
     
-    # Prune networks to clear any cached network mappings
-    docker network prune -f 2>/dev/null || true
+    # Only remove networks from this project (more targeted)
+    docker network rm voice-note-taking-app_default 2>/dev/null || true
     
     echo -e "${GREEN}✅ Docker state cleaned up${NC}"
 }
