@@ -89,20 +89,9 @@ if prompt_yes_no "Enable SSL/TLS (HTTPS)?" "${SSL_ENABLED:-n}"; then
     echo -e "${YELLOW}🔒 SSL Configuration${NC}"
     echo "-------------------"
     
-    # Check if certificates directory exists
-    SSL_CERT_PATH=$(prompt_input "SSL certificates directory path" "${SSL_CERT_PATH:-./certs}")
-    
-    if [ ! -d "$SSL_CERT_PATH" ]; then
-        echo -e "${YELLOW}⚠️  SSL certificate directory does not exist: $SSL_CERT_PATH${NC}"
-        if prompt_yes_no "Create directory?" "y"; then
-            mkdir -p "$SSL_CERT_PATH"
-            echo -e "${GREEN}✅ Created directory: $SSL_CERT_PATH${NC}"
-        fi
-    fi
-    
     # Check for certificate files
-    if [ ! -f "$SSL_CERT_PATH/fullchain.pem" ] || [ ! -f "$SSL_CERT_PATH/privkey.pem" ]; then
-        echo -e "${RED}❌ SSL certificate files not found in $SSL_CERT_PATH${NC}"
+    if [ ! -f "./certs/fullchain.pem" ] || [ ! -f "./certs/privkey.pem" ]; then
+        echo -e "${RED}❌ SSL certificate files not found in ./certs${NC}"
         echo "Required files:"
         echo "  - fullchain.pem (or certificate.pem)"
         echo "  - privkey.pem (or private.key)"
@@ -239,7 +228,7 @@ EOF
 if [ "$SSL_ENABLED" = "true" ]; then
     cat >> .env << EOF
 FRONTEND_HTTPS_PORT=$FRONTEND_HTTPS_PORT
-SSL_CERT_PATH=$SSL_CERT_PATH
+SSL_EMAIL=$SSL_EMAIL
 EOF
 fi
 
@@ -268,7 +257,6 @@ echo -e "SSL/TLS: ${GREEN}$SSL_ENABLED${NC}"
 echo -e "Frontend HTTP port: ${GREEN}$FRONTEND_HTTP_PORT${NC}"
 if [ "$SSL_ENABLED" = "true" ]; then
     echo -e "Frontend HTTPS port: ${GREEN}$FRONTEND_HTTPS_PORT${NC}"
-    echo -e "SSL certificates path: ${GREEN}$SSL_CERT_PATH${NC}"
 fi
 echo -e "Backend port: ${GREEN}$SERVER_PORT${NC}"
 echo -e "Backend API URL: ${GREEN}$API_BASE_URL${NC}"
@@ -297,7 +285,7 @@ if prompt_yes_no "Start the application now?" "y"; then
     export POSTGRES_USER=archeonotes POSTGRES_PASSWORD=secret POSTGRES_DB=archeonotes DATABASE_NAME=archeonotes.db SERVER_HOST=0.0.0.0
     
     if [ "$SSL_ENABLED" = "true" ]; then
-        export FRONTEND_HTTPS_PORT SSL_CERT_PATH
+        export FRONTEND_HTTPS_PORT SSL_EMAIL
     fi
     
     docker compose up --build -d

@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
 
 function RegisterPage() {
   const [username, setUsername] = useState('');
@@ -20,7 +19,7 @@ function RegisterPage() {
     setLoading(true);
     
     try {
-      const apiBase = import.meta.env.VITE_API_BASE_URL;
+      const apiBase = import.meta.env.VITE_API_BASE_URL || 'http://localhost:9500';
       const response = await fetch(`${apiBase}/register`, {
         method: 'POST',
         headers: {
