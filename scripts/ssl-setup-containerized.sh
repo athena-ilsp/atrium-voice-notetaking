@@ -97,35 +97,75 @@ check_docker() {
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/port-helper.sh"
 
+# Function to read existing .env file values
+read_current_env() {
+    # Set defaults
+    local default_postgres=6432
+    local default_frontend=8080
+    local default_backend=9500
+    
+    # Read from .env file if it exists
+    if [[ -f ".env" ]]; then
+        echo -e "${YELLOW}📖 Reading current configuration from .env...${NC}"
+        
+        # Read current values from .env, use defaults if not found
+        POSTGRES_PORT=$(grep "^POSTGRES_PORT=" .env 2>/dev/null | cut -d'=' -f2 | tr -d '"' | tr -d ' ' || echo "$default_postgres")
+        FRONTEND_HTTP_PORT=$(grep "^FRONTEND_HTTP_PORT=" .env 2>/dev/null | cut -d'=' -f2 | tr -d '"' | tr -d ' ')
+        SERVER_PORT=$(grep "^SERVER_PORT=" .env 2>/dev/null | cut -d'=' -f2 | tr -d '"' | tr -d ' ' || echo "$default_backend")
+        
+        # Use defaults if values are empty
+        [[ -z "$FRONTEND_HTTP_PORT" ]] && FRONTEND_HTTP_PORT="$default_frontend"
+        [[ -z "$POSTGRES_PORT" ]] && POSTGRES_PORT="$default_postgres" 
+        [[ -z "$SERVER_PORT" ]] && SERVER_PORT="$default_backend"
+        
+        # Debug output
+        echo -e "${BLUE}   PostgreSQL port: ${POSTGRES_PORT}${NC}"
+        echo -e "${BLUE}   Frontend port: ${FRONTEND_HTTP_PORT}${NC}"
+        echo -e "${BLUE}   Backend port: ${SERVER_PORT}${NC}"
+    else
+        echo -e "${YELLOW}📝 No .env file found, using defaults${NC}"
+        # Use defaults if no .env file
+        POSTGRES_PORT="$default_postgres"
+        FRONTEND_HTTP_PORT="$default_frontend"
+        SERVER_PORT="$default_backend"
+    fi
+}
+
 # Function to check and suggest ports
 check_and_suggest_ports() {
     echo -e "${YELLOW}🔍 Checking port availability...${NC}"
     
-    # Get suggested ports for all services
-    POSTGRES_PORT=$(get_suggested_port "6432")
-    FRONTEND_HTTP_PORT=$(get_suggested_port "8080") 
-    SERVER_PORT=$(get_suggested_port "9500")
+    # Read current configuration first
+    read_current_env
     
-    # Display results
-    if [ "$POSTGRES_PORT" != "6432" ]; then
-        echo -e "${RED}⚠️  Port 6432 (PostgreSQL) is already in use!${NC}"
-        echo -e "${GREEN}💡 Using available port: $POSTGRES_PORT${NC}"
+    # Check the actual configured ports (not hardcoded defaults)
+    local suggested_postgres=$(get_suggested_port "$POSTGRES_PORT")
+    local suggested_frontend=$(get_suggested_port "$FRONTEND_HTTP_PORT")
+    local suggested_backend=$(get_suggested_port "$SERVER_PORT")
+    
+    # Display results and update variables if suggestions differ
+    if [ "$suggested_postgres" != "$POSTGRES_PORT" ]; then
+        echo -e "${RED}⚠️  Port $POSTGRES_PORT (PostgreSQL) is already in use!${NC}"
+        echo -e "${GREEN}💡 Using available port: $suggested_postgres${NC}"
+        POSTGRES_PORT="$suggested_postgres"
     else
-        echo -e "${GREEN}✅ Port 6432 (PostgreSQL) is available${NC}"
+        echo -e "${GREEN}✅ Port $POSTGRES_PORT (PostgreSQL) is available${NC}"
     fi
     
-    if [ "$FRONTEND_HTTP_PORT" != "8080" ]; then
-        echo -e "${RED}⚠️  Port 8080 (Frontend HTTP) is already in use!${NC}"
-        echo -e "${GREEN}💡 Using available port: $FRONTEND_HTTP_PORT${NC}"
+    if [ "$suggested_frontend" != "$FRONTEND_HTTP_PORT" ]; then
+        echo -e "${RED}⚠️  Port $FRONTEND_HTTP_PORT (Frontend HTTP) is already in use!${NC}"
+        echo -e "${GREEN}💡 Using available port: $suggested_frontend${NC}"
+        FRONTEND_HTTP_PORT="$suggested_frontend"
     else
-        echo -e "${GREEN}✅ Port 8080 (Frontend HTTP) is available${NC}"
+        echo -e "${GREEN}✅ Port $FRONTEND_HTTP_PORT (Frontend HTTP) is available${NC}"
     fi
     
-    if [ "$SERVER_PORT" != "9500" ]; then
-        echo -e "${RED}⚠️  Port 9500 (Backend API) is already in use!${NC}"
-        echo -e "${GREEN}💡 Using available port: $SERVER_PORT${NC}"
+    if [ "$suggested_backend" != "$SERVER_PORT" ]; then
+        echo -e "${RED}⚠️  Port $SERVER_PORT (Backend API) is already in use!${NC}"
+        echo -e "${GREEN}💡 Using available port: $suggested_backend${NC}"
+        SERVER_PORT="$suggested_backend"
     else
-        echo -e "${GREEN}✅ Port 9500 (Backend API) is available${NC}"
+        echo -e "${GREEN}✅ Port $SERVER_PORT (Backend API) is available${NC}"
     fi
 }
 
@@ -171,9 +211,28 @@ EOF
     echo -e "${GREEN}✅ Environment configuration updated${NC}"
 }
 
+# Function to clean up any existing containers
+cleanup_docker_state() {
+    echo -e "${YELLOW}🧹 Cleaning up any existing Docker state...${NC}"
+    
+    # Stop and remove containers from this project
+    docker compose down --remove-orphans 2>/dev/null || true
+    
+    # Remove any containers that might be stuck
+    docker rm -f archeonotes_backend archeonotes_frontend voice-note-taking-app-db-1 2>/dev/null || true
+    
+    # Prune networks to clear any cached network mappings
+    docker network prune -f 2>/dev/null || true
+    
+    echo -e "${GREEN}✅ Docker state cleaned up${NC}"
+}
+
 # Function to start application without SSL first
 start_http_app() {
     echo -e "${YELLOW}🌐 Starting application in HTTP mode for certificate challenge...${NC}"
+    
+    # Clean up first to avoid port conflicts
+    cleanup_docker_state
     
     # Temporarily disable SSL
     export SSL_ENABLED=false
@@ -186,6 +245,8 @@ start_http_app() {
     export POSTGRES_DB=archeonotes
     export DATABASE_NAME=archeonotes.db
     export SERVER_HOST=0.0.0.0
+    
+    echo -e "${BLUE}🔧 Using ports: PostgreSQL=${POSTGRES_PORT}, Frontend=${FRONTEND_HTTP_PORT}, Backend=${SERVER_PORT}${NC}"
     
     docker compose up -d frontend backend db
     

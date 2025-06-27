@@ -8,10 +8,12 @@ get_suggested_port() {
     local port="$1"
     local script_dir="$(dirname "${BASH_SOURCE[0]}")"
     
-    # Run check-ports in quiet mode and parse output
-    local result=$("$script_dir/check-ports.sh" --quiet "$port" 2>/dev/null)
+    # Run check-ports in quiet mode and capture both output and exit code
+    local result
+    result=$("$script_dir/check-ports.sh" --quiet "$port" 2>/dev/null)
+    local exit_code=$?
     
-    if [ $? -eq 0 ]; then
+    if [ $exit_code -eq 0 ]; then
         # Port is available, return the same port
         echo "$port"
     else
