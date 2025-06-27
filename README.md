@@ -68,6 +68,9 @@ The application uses a **fully containerized SSL approach** for production deplo
 
 # Manual certificate management (if you have existing certificates)
 sudo ./scripts/ssl-setup.sh -d yourdomain.com -e your@email.com
+
+# Check port availability and get suggestions for conflicts
+./scripts/check-ports.sh
 ```
 
 ### **Container Architecture**
@@ -88,7 +91,8 @@ voice-note-taking-app/
 ├── docker-compose.yml                 # Multi-container configuration
 ├── scripts/
 │   ├── ssl-setup-containerized.sh     # Containerized SSL automation (recommended)
-│   └── ssl-setup.sh                   # Manual certificate management
+│   ├── ssl-setup.sh                   # Manual certificate management
+│   └── check-ports.sh                 # Port availability checker with smart suggestions
 ├── frontend/
 │   ├── Dockerfile                     # Multi-stage React build
 │   ├── nginx.conf / nginx-ssl.conf    # Web server configurations

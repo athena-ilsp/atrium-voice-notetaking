@@ -177,17 +177,80 @@ else
     SSL_ENABLED="false"
 fi
 
-# Ask for HTTP port
-FRONTEND_HTTP_PORT=$(prompt_input "HTTP port for frontend" "${FRONTEND_HTTP_PORT:-8080}")
+# Function to check if a port is in use
+check_port() {
+    local port="$1"
+    if command -v netstat &> /dev/null; then
+        netstat -tuln 2>/dev/null | grep -q ":$port "
+    elif command -v ss &> /dev/null; then
+        ss -tuln 2>/dev/null | grep -q ":$port "
+    else
+        # Fallback: try to bind to the port
+        if command -v nc &> /dev/null; then
+            ! nc -z localhost "$port" 2>/dev/null
+        else
+            return 1  # Can't check, assume available
+        fi
+    fi
+}
 
-# Ask for backend port
-SERVER_PORT=$(prompt_input "Backend server port" "${SERVER_PORT:-9500}")
+# Function to find next available port
+find_available_port() {
+    local start_port="$1"
+    local port="$start_port"
+    
+    while [ $port -le $((start_port + 20)) ]; do
+        if ! check_port "$port"; then
+            echo "$port"
+            return 0
+        fi
+        port=$((port + 1))
+    done
+    
+    echo "$start_port"  # Fallback to original
+    return 1
+}
+
+# Function to suggest port with availability check
+suggest_port() {
+    local service_name="$1"
+    local default_port="$2"
+    local current_value="$3"
+    
+    echo -e "${YELLOW}🔍 Checking port availability for $service_name...${NC}"
+    
+    if check_port "$current_value"; then
+        echo -e "${RED}⚠️  Port $current_value is already in use!${NC}"
+        local suggested_port=$(find_available_port "$current_value")
+        if [ "$suggested_port" != "$current_value" ]; then
+            echo -e "${GREEN}💡 Suggested available port: $suggested_port${NC}"
+            prompt_input "Port for $service_name (suggested: $suggested_port)" "$suggested_port"
+        else
+            echo -e "${YELLOW}⚠️  Could not find alternative port automatically${NC}"
+            prompt_input "Port for $service_name (WARNING: $current_value may be in use)" "$current_value"
+        fi
+    else
+        echo -e "${GREEN}✅ Port $current_value is available${NC}"
+        prompt_input "Port for $service_name" "$current_value"
+    fi
+}
+
+# Port configuration with availability checking
+echo ""
+echo -e "${BLUE}🌐 Port Configuration${NC}"
+echo "--------------------"
+
+# Ask for HTTP port
+FRONTEND_HTTP_PORT=$(suggest_port "Frontend HTTP" "8080" "${FRONTEND_HTTP_PORT:-8080}")
+
+# Ask for backend port  
+SERVER_PORT=$(suggest_port "Backend API" "9500" "${SERVER_PORT:-9500}")
 
 # Ask for database configuration
 echo ""
 echo -e "${BLUE}🗄️  Database Configuration${NC}"
 echo "-------------------------"
-POSTGRES_PORT=$(prompt_input "PostgreSQL port" "${POSTGRES_PORT:-6432}")
+POSTGRES_PORT=$(suggest_port "PostgreSQL" "6432" "${POSTGRES_PORT:-6432}")
 
 # Save configuration to .env file
 echo ""
@@ -260,25 +323,37 @@ if prompt_yes_no "Start the application now?" "y"; then
     echo ""
     echo -e "${GREEN}🎉 Application started successfully!${NC}"
     echo "=================================="
+    echo ""
+    echo -e "${BLUE}📡 Service Access Points:${NC}"
+    echo "-------------------------"
     
     if [ "$SSL_ENABLED" = "true" ]; then
         if [ "$DOMAIN_NAME" = "localhost" ]; then
-            echo -e "${GREEN}✅ Frontend (HTTPS): https://localhost:$FRONTEND_HTTPS_PORT${NC}"
-            echo -e "${GREEN}✅ Frontend (HTTP): http://localhost:$FRONTEND_HTTP_PORT (redirects to HTTPS)${NC}"
+            echo -e "${GREEN}🌐 Frontend (HTTPS): https://localhost:$FRONTEND_HTTPS_PORT${NC}"
+            echo -e "${GREEN}🌐 Frontend (HTTP):  http://localhost:$FRONTEND_HTTP_PORT${NC} ${YELLOW}(redirects to HTTPS)${NC}"
         else
-            echo -e "${GREEN}✅ Frontend (HTTPS): https://$DOMAIN_NAME:$FRONTEND_HTTPS_PORT${NC}"
-            echo -e "${GREEN}✅ Frontend (HTTP): http://$DOMAIN_NAME:$FRONTEND_HTTP_PORT (redirects to HTTPS)${NC}"
+            echo -e "${GREEN}🌐 Frontend (HTTPS): https://$DOMAIN_NAME:$FRONTEND_HTTPS_PORT${NC}"
+            echo -e "${GREEN}🌐 Frontend (HTTP):  http://$DOMAIN_NAME:$FRONTEND_HTTP_PORT${NC} ${YELLOW}(redirects to HTTPS)${NC}"
         fi
     else
         if [ "$DOMAIN_NAME" = "localhost" ]; then
-            echo -e "${GREEN}✅ Frontend: http://localhost:$FRONTEND_HTTP_PORT${NC}"
+            echo -e "${GREEN}🌐 Frontend:         http://localhost:$FRONTEND_HTTP_PORT${NC}"
         else
-            echo -e "${GREEN}✅ Frontend: http://$DOMAIN_NAME:$FRONTEND_HTTP_PORT${NC}"
+            echo -e "${GREEN}🌐 Frontend:         http://$DOMAIN_NAME:$FRONTEND_HTTP_PORT${NC}"
         fi
     fi
     
-    echo -e "${GREEN}✅ Backend API: http://localhost:$SERVER_PORT${NC}"
-    echo -e "${GREEN}✅ PostgreSQL: localhost:$POSTGRES_PORT${NC}"
+    echo -e "${GREEN}🔧 Backend API:      http://localhost:$SERVER_PORT${NC}"
+    echo -e "${GREEN}🗄️  PostgreSQL:      localhost:$POSTGRES_PORT${NC}"
+    echo ""
+    echo -e "${BLUE}🔌 Port Summary:${NC}"
+    echo "----------------"
+    echo -e "Frontend HTTP:  ${GREEN}$FRONTEND_HTTP_PORT${NC}"
+    if [ "$SSL_ENABLED" = "true" ]; then
+        echo -e "Frontend HTTPS: ${GREEN}$FRONTEND_HTTPS_PORT${NC}"
+    fi
+    echo -e "Backend API:    ${GREEN}$SERVER_PORT${NC}"
+    echo -e "PostgreSQL:     ${GREEN}$POSTGRES_PORT${NC}"
     echo ""
     echo -e "${YELLOW}📋 Useful commands:${NC}"
     echo "  docker compose logs -f          # View logs"
