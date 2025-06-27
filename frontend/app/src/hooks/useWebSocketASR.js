@@ -24,15 +24,13 @@ export function useWebSocketASR({ commands = [], onTranscription, onFlushText })
     
     const formState = {
       fields: { title: '', description: '', interpretation: '' },
-      currentFieldIndex: 0, // 🎯 Add current field tracking
-      currentField: 'title', // 🎯 Add current field name
+      currentFieldIndex: 0, // Add current field tracking
+      currentField: 'title', // Add current field name
       commands: []
     };
 
-    // Split by command patterns
-    const segments = transcript.split(/\b(next input|previous input|clear input|clearinput|submit form)\b/gi);
-    // Split by command patterns - handle punctuation after commands
-    //const segments = transcript.split(/\b(next input|previous input|clear input|clearinput|submit form)(?:[.,!?]*)?\b/gi);
+    // Split by command patterns - include optional punctuation after commands to consume it entirely
+    const segments = transcript.split(/\b((?:next input|previous input|clear input|clearinput|submit form)[.,!?]*)\b/gi);
 
     
     for (let i = 0; i < segments.length; i++) {
@@ -41,7 +39,7 @@ export function useWebSocketASR({ commands = [], onTranscription, onFlushText })
       if (!segment) continue;
       
       const lowerSegment = segment.toLowerCase();
-      const cleanSegment = lowerSegment.replace(/[.,!?]+$/, ''); // Remove trailing punctuation
+      const cleanSegment = lowerSegment.replace(/[.,!?]+$/, ''); // Remove trailing punctuation for comparison
       
       if (cleanSegment === 'next input') {
         currentFieldIndex = Math.min(currentFieldIndex + 1, fieldNames.length - 1);
@@ -69,16 +67,18 @@ export function useWebSocketASR({ commands = [], onTranscription, onFlushText })
       }
     }
     
-    // 🧽 CLEAN UP TEXT ARTIFACTS - Remove duplicates and trailing punctuation
+    // 🧽 CLEAN UP TEXT ARTIFACTS - Remove leftover punctuation and normalize spacing
     for (const fieldName of fieldNames) {
       if (formState.fields[fieldName]) {
         formState.fields[fieldName] = formState.fields[fieldName]
           // Remove leading punctuation (periods, commas at start)
-          .replace(/^\s*[.,]+\s*/, '')
+          .replace(/^\s*[.,!?]+\s*/, '')
+          // Remove standalone punctuation tokens (just punctuation surrounded by spaces)
+          .replace(/\s+[.,!?]+\s+/g, ' ')
+          // Remove trailing punctuation followed by spaces
+          .replace(/[.,!?]+\s+/g, ' ')
           // Replace multiple spaces with single space
           .replace(/\s+/g, ' ')
-          // Remove trailing periods/commas that appear before spaces
-          .replace(/\s*[.,]+\s+/g, ' ')
           // Final trim
           .trim();
       }
