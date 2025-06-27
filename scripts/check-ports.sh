@@ -42,27 +42,44 @@ fi
 # Function to check if a port is in use
 check_port() {
     local port="$1"
-    local method=""
     
-    if command -v netstat &> /dev/null; then
-        method="netstat"
-        netstat -tuln 2>/dev/null | grep -q ":$port "
-    elif command -v ss &> /dev/null; then
-        method="ss"
-        ss -tuln 2>/dev/null | grep -q ":$port "
-    elif command -v lsof &> /dev/null; then
-        method="lsof"
-        lsof -i ":$port" &>/dev/null
-    else
-        # Fallback: try to connect to the port
-        method="nc"
-        if command -v nc &> /dev/null; then
-            nc -z localhost "$port" 2>/dev/null
-        else
-            echo -e "${YELLOW}⚠️  No port checking utilities available (netstat, ss, lsof, nc)${NC}"
-            return 1
+    # Method 1: Check Docker containers first (common cause of "invisible" conflicts)
+    if command -v docker &> /dev/null; then
+        if docker ps --format "table {{.Ports}}" 2>/dev/null | grep -q "0.0.0.0:$port->"; then
+            return 0  # Port is in use by Docker
         fi
     fi
+    
+    # Method 2: netstat (most reliable for host processes)
+    if command -v netstat &> /dev/null; then
+        if netstat -tuln 2>/dev/null | grep -q ":$port "; then
+            return 0  # Port is in use
+        fi
+    fi
+    
+    # Method 3: ss (modern alternative to netstat)
+    if command -v ss &> /dev/null; then
+        if ss -tuln 2>/dev/null | grep -q ":$port "; then
+            return 0  # Port is in use
+        fi
+    fi
+    
+    # Method 4: lsof (if available)
+    if command -v lsof &> /dev/null; then
+        if lsof -i ":$port" &>/dev/null; then
+            return 0  # Port is in use
+        fi
+    fi
+    
+    # Method 5: nc (netcat) - try to connect
+    if command -v nc &> /dev/null; then
+        if nc -z localhost "$port" 2>/dev/null; then
+            return 0  # Port is in use
+        fi
+    fi
+    
+    # If no utilities available, assume port is free
+    return 1
 }
 
 # Function to find next available port
@@ -86,15 +103,41 @@ find_available_port() {
 get_port_process() {
     local port="$1"
     
-    if command -v lsof &> /dev/null; then
-        lsof -i ":$port" 2>/dev/null | grep LISTEN | awk '{print $2, $1}' | head -1
-    elif command -v netstat &> /dev/null; then
-        netstat -tulpn 2>/dev/null | grep ":$port " | awk '{print $7}' | head -1
-    elif command -v ss &> /dev/null; then
-        ss -tulpn 2>/dev/null | grep ":$port " | awk '{print $6}' | head -1
-    else
-        echo "unknown"
+    # Check Docker containers first
+    if command -v docker &> /dev/null; then
+        local docker_container=$(docker ps --format "table {{.Names}}\t{{.Ports}}" 2>/dev/null | grep "0.0.0.0:$port->" | awk '{print $1}' | head -1)
+        if [ -n "$docker_container" ]; then
+            echo "Docker container: $docker_container"
+            return 0
+        fi
     fi
+    
+    # Check host processes
+    if command -v lsof &> /dev/null; then
+        local result=$(lsof -i ":$port" 2>/dev/null | grep LISTEN | awk '{print $2, $1}' | head -1)
+        if [ -n "$result" ]; then
+            echo "$result"
+            return 0
+        fi
+    fi
+    
+    if command -v netstat &> /dev/null; then
+        local result=$(netstat -tulpn 2>/dev/null | grep ":$port " | awk '{print $7}' | head -1)
+        if [ -n "$result" ]; then
+            echo "$result"
+            return 0
+        fi
+    fi
+    
+    if command -v ss &> /dev/null; then
+        local result=$(ss -tulpn 2>/dev/null | grep ":$port " | awk '{print $6}' | head -1)
+        if [ -n "$result" ]; then
+            echo "$result"
+            return 0
+        fi
+    fi
+    
+    echo "unknown"
 }
 
 # Default ports for the voice note taking app
