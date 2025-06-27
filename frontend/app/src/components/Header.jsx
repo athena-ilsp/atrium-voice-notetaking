@@ -45,7 +45,7 @@ function Header() {
                   }`
                 }
               >
-                Context sheet
+                New sheet
               </NavLinkWithWarning>
             </li>
           )}

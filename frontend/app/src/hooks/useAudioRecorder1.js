@@ -1,10 +1,27 @@
 import { useEffect, useRef, useState } from "react";
+import { checkAudioSupport } from '../utils/audioSupport';
+
+// Function to get the best supported MIME type for the browser
+const getSupportedMimeType = () => {
+  const support = checkAudioSupport();
+  
+  if (support.supportedMimeTypes.length === 0) {
+    console.warn('No MIME types supported by MediaRecorder');
+    return '';
+  }
+
+  // Return the first (most preferred) supported type
+  const selectedType = support.supportedMimeTypes[0];
+  console.log(`Selected MIME type: ${selectedType} from ${support.supportedMimeTypes.length} supported types`);
+  return selectedType;
+};
 
 export function useAudioRecorder(userId, sessionId) {
   const mediaRecorderRef = useRef(null);
   const streamRef = useRef(null);
   const [audioURL, setAudioURL] = useState(null);
-  const pendingChunks = useRef([]);
+  const [supportedMimeType, setSupportedMimeType] = useState('');
+  // const pendingChunks = useRef([]); // No longer used - was for chunk uploading
   const audioContextRef = useRef(null);
   const analyserRef = useRef(null);
   const dataArrayRef = useRef(null);
@@ -12,6 +29,12 @@ export function useAudioRecorder(userId, sessionId) {
   const silenceDurationRef = useRef(0);
   const isAudioActiveRef = useRef(false);
   const chunksRef = useRef([]);
+
+  // Initialize supported MIME type on component mount
+  useEffect(() => {
+    const mimeType = getSupportedMimeType();
+    setSupportedMimeType(mimeType);
+  }, []);
 
   const startRecording = async () => {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -31,7 +54,9 @@ export function useAudioRecorder(userId, sessionId) {
     // Start monitoring audio levels
     startAudioLevelMonitoring();
     
-    const recorder = new MediaRecorder(stream, { mimeType: "audio/webm;codecs=opus" });
+    // Use the detected supported MIME type
+    const recorderOptions = supportedMimeType ? { mimeType: supportedMimeType } : {};
+    const recorder = new MediaRecorder(stream, recorderOptions);
 
     chunksRef.current = [];
     recorder.ondataavailable = (event) => {
@@ -41,7 +66,9 @@ export function useAudioRecorder(userId, sessionId) {
     };
 
     recorder.onstop = () => {
-      const blob = new Blob(chunksRef.current, { type: "audio/webm" });
+      // Use the MIME type that was actually used by the recorder
+      const actualMimeType = recorder.mimeType || supportedMimeType || 'audio/webm';
+      const blob = new Blob(chunksRef.current, { type: actualMimeType });
       setAudioURL(URL.createObjectURL(blob));
     };
 
@@ -82,7 +109,9 @@ export function useAudioRecorder(userId, sessionId) {
     return new Promise((resolve) => {
       if (mediaRecorderRef.current) {
         mediaRecorderRef.current.onstop = () => {
-          const blob = new Blob(chunksRef.current, { type: "audio/webm" });
+          // Use the MIME type that was actually used by the recorder
+          const actualMimeType = mediaRecorderRef.current.mimeType || supportedMimeType || 'audio/webm';
+          const blob = new Blob(chunksRef.current, { type: actualMimeType });
           setAudioURL(URL.createObjectURL(blob));
           resolve(blob);
         };
@@ -99,30 +128,34 @@ export function useAudioRecorder(userId, sessionId) {
     });
   };
 
+  // TODO: unused. We used to send chunks and combine them in the server
   const getAudioBlob = () => {
     if (chunksRef.current.length === 0) return null;
-    return new Blob(chunksRef.current, { type: "audio/webm" });
+    // Use the MIME type that was detected for this browser
+    const actualMimeType = mediaRecorderRef.current?.mimeType || supportedMimeType || 'audio/webm';
+    return new Blob(chunksRef.current, { type: actualMimeType });
   };
 
-  useEffect(() => {
-    const retryBufferedChunks = async () => {
-      while (pendingChunks.current.length > 0) {
-        const formData = pendingChunks.current.shift();
-        try {
-          await fetch("http://localhost:5000/upload-chunk", {
-            method: "POST",
-            body: formData,
-          });
-        } catch {
-          pendingChunks.current.unshift(formData);
-          break;
-        }
-      }
-    };
+  // Commented out - no longer uploading chunks in real-time
+  // useEffect(() => {
+  //   const retryBufferedChunks = async () => {
+  //     while (pendingChunks.current.length > 0) {
+  //       const formData = pendingChunks.current.shift();
+  //       try {
+  //         await fetch("http://localhost:5000/upload-chunk", {
+  //           method: "POST",
+  //           body: formData,
+  //         });
+  //       } catch {
+  //         pendingChunks.current.unshift(formData);
+  //         break;
+  //       }
+  //     }
+  //   };
 
-    window.addEventListener("online", retryBufferedChunks);
-    return () => window.removeEventListener("online", retryBufferedChunks);
-  }, []);
+  //   window.addEventListener("online", retryBufferedChunks);
+  //   return () => window.removeEventListener("online", retryBufferedChunks);
+  // }, []);
 
   return {
     audioURL,

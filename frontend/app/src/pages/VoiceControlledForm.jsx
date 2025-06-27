@@ -15,17 +15,18 @@ import { Loader } from 'lucide-react';  // Import Loader icon
 import { Switch } from '@headlessui/react';
 import { authenticatedFetch, authenticatedFetchJson } from '../utils/api';
 import ExportCsvButton from '../hooks/ExportCsvButton';
+import { logAudioSupportInfo } from '../utils/audioSupport';
 
 export default function VoiceControlledForm() {
   const [formData, setFormData] = useState({ title: '', description: '', interpretation: '' });
   const [initialFormData, setInitialFormData] = useState({ title: '', description: '', interpretation: '' });
-  const [focusedField, setFocusedField] = useState('title');
+  const [focusedField, setFocusedField] = useState('title'); // 🧠 Will be replaced by transcript-derived focus
   const [browserSupported, setBrowserSupported] = useState(true);
   const [cursorPositions, setCursorPositions] = useState({ title: 0, description: 0, interpretation: 0 });
   const [submitted, setSubmitted] = useState(false);
   const [formModified, setFormModified] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
-  const [recordingEnabled, setRecordingEnabled] = useState(true);
+  const [recordingEnabled] = useState(true); // Always enabled, no setter needed
   const [isStopping, setIsStopping] = useState(false);
   const [submitError, setSubmitError] = useState('');
   const [isEditMode, setIsEditMode] = useState(false);
@@ -150,6 +151,9 @@ export default function VoiceControlledForm() {
   useEffect(() => {
     // WebSocket ASR doesn't depend on browser support for speech recognition
     setBrowserSupported(true);
+    
+    // Log audio support information for debugging
+    logAudioSupportInfo();
   }, []);
 
   // Track form changes to detect unsaved work
@@ -160,12 +164,18 @@ export default function VoiceControlledForm() {
   }, [formData]);
 
   const moveFocus = useCallback((direction) => {
-    const fieldNames = Object.keys(fieldRefs);
+    const fieldNames = ['title', 'description', 'interpretation'];
     const currentIndex = fieldNames.indexOf(focusedField);
     const newIndex = currentIndex + direction;
     if (newIndex >= 0 && newIndex < fieldNames.length) {
       setFocusedField(fieldNames[newIndex]);
-      fieldRefs[fieldNames[newIndex]].current.focus();
+    }
+  }, [focusedField]);
+  
+  // 🎯 Apply actual focus when transcript determines current field
+  useEffect(() => {
+    if (fieldRefs[focusedField]?.current) {
+      fieldRefs[focusedField].current.focus();
     }
   }, [focusedField]);
 
@@ -275,44 +285,26 @@ export default function VoiceControlledForm() {
     setCursorPositions((prev) => ({ ...prev, [field]: cursorPos }));
   }, []);
 
-  const updateField = useCallback((text) => {
-    console.log("Spoken text:", text);
-    if (text.length === 0 || ["next field", "previous field", "clearfield", "submit form"].includes(text.toLowerCase())) return; // Ignore command words
+  // 🧠 BRAIN'S STATELESS FORM UPDATER - Rebuild entire form from transcript!
+  const updateFormFromTranscript = useCallback((formState) => {
+    console.log("🎨 Brain rebuilding form from transcript:", formState);
 
-    // Insert text at cursor position with spaces before and after
-    setFormData((prev) => {
-      const currentValue = prev[focusedField];
-      const cursorPos = cursorPositions[focusedField];
+    // Set the entire form state at once - stateless and deterministic!
+    setFormData(formState.fields);
 
-      // Determine if we need spaces before and after
-      const needsSpaceBefore = cursorPos > 0 && currentValue[cursorPos - 1] !== ' ' && currentValue.length > 0;
-      const needsSpaceAfter = cursorPos < currentValue.length && currentValue[cursorPos] !== ' ' && currentValue.length > 0;
+    // 🎯 Set focus based on transcript parsing - no more race conditions!
+    setFocusedField(formState.currentField);
 
-      // Create the text to insert with appropriate spacing
-      const insertText =
-        (needsSpaceBefore ? ' ' : '') +
-        text +
-        (needsSpaceAfter ? ' ' : '');
+    // Update form modification status
+    const hasChanged = 
+      formState.fields.title !== initialFormData.title ||
+      formState.fields.description !== initialFormData.description ||
+      formState.fields.interpretation !== initialFormData.interpretation;
+    
+    setFormModified(hasChanged);
 
-      // Create the new value by inserting text at cursor position
-      const newValue =
-        currentValue.substring(0, cursorPos) +
-        insertText +
-        currentValue.substring(cursorPos);
-
-      // Update cursor position for next insertion
-      const newCursorPos = cursorPos + insertText.length;
-      setTimeout(() => {
-        if (fieldRefs[focusedField].current) {
-          fieldRefs[focusedField].current.selectionStart = newCursorPos;
-          fieldRefs[focusedField].current.selectionEnd = newCursorPos;
-          setCursorPositions((prev) => ({ ...prev, [focusedField]: newCursorPos }));
-        }
-      }, 0);
-
-      return { ...prev, [focusedField]: newValue };
-    });
-  }, [focusedField, cursorPositions]);
+    console.log(`✨ Form conquered! Current field: ${formState.currentField}`);
+  }, [initialFormData]);
 
   // Store stopWebSocketListening in a ref to avoid circular dependency
   const stopListeningRef = useRef();
@@ -326,45 +318,53 @@ export default function VoiceControlledForm() {
     handleSubmit();
   }, [handleSubmit]);
 
-  // Memoize the commands array to prevent unnecessary re-renders
+  // 🧠 BRAIN'S COMMAND ARRAY - Simplified for world domination!
   const commands = useMemo(() => [
     {
-      command: "next field",  // επόμενο
-      callback: () => {
-        moveFocus(1)
-      },
+      command: "next input",
+      callback: () => moveFocus(1),
     },
     {
-      command: "previous field", // προηγούμενο
-      callback: () => {
-        moveFocus(-1)
-      },
+      command: "previous input", 
+      callback: () => moveFocus(-1),
     },
     {
-      command: "clearfield", // καθάρισμα
+      command: "clear input",
       callback: () => clearField(),
     },
     {
-      command: "submit form", // υποβολή
+      command: "clearinput",
+      callback: () => clearField(),
+    },
+    {
+      command: "submit form",
       callback: handleSubmitCommand,
     },
     {
-      command: "*", // Capture any spoken text
-      callback: (spokenText) => updateField(spokenText),
+      command: "*", // Receives the complete form state from Brain's parser
+      callback: (formState) => updateFormFromTranscript(formState),
     },
-  ], [moveFocus, clearField, updateField, handleSubmitCommand]);
+  ], [moveFocus, clearField, updateFormFromTranscript, handleSubmitCommand]);
 
   const { 
     transcript, 
     listening, 
     startListening: startWebSocketListening, 
-    stopListening: stopWebSocketListening
+    stopListening: stopWebSocketListening,
+    resetTranscript
   } = useWebSocketASR({ commands });
 
   // Store the stopWebSocketListening function in the ref
   useEffect(() => {
     stopListeningRef.current = stopWebSocketListening;
   }, [stopWebSocketListening]);
+
+  // 🧹 Clear transcript when form is successfully submitted to prevent "submit form" command from sticking
+  useEffect(() => {
+    if (submitted) {
+      resetTranscript();
+    }
+  }, [submitted, resetTranscript]);
 
   // Handler for listening toggle
   const handleListeningToggle = async () => {
@@ -489,7 +489,7 @@ export default function VoiceControlledForm() {
             >
               Reset
             </button> */}
-            {/* Recording toggle switch */}
+            {/* Recording toggle switch - Hidden (always on)
             <span className="mr-2 font-medium text-gray-700">Audio Recording: </span>
             <Switch
               checked={recordingEnabled}
@@ -502,7 +502,8 @@ export default function VoiceControlledForm() {
         className={`pointer-events-none inline-block size-5 rounded-full bg-white shadow-lg ring-0 transition duration-200 ease-in-out ${recordingEnabled ? 'translate-x-7' : 'translate-x-1'}`}
       />
             </Switch>
-            <span className="ml-2 text-xs text-gray-500">{recordingEnabled ? 'On' : 'Off'}</span> 
+            <span className="ml-2 text-xs text-gray-500">{recordingEnabled ? 'On' : 'Off'}</span>
+            */} 
           </div>
 
 
@@ -533,7 +534,7 @@ export default function VoiceControlledForm() {
                 ? 'border-blue-500 ring-2 ring-blue-200'
                 : 'border-gray-300'
               } rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 ${isEditMode && !canEdit ? 'bg-gray-100' : ''
-              }`}
+              } ${listening ? 'pointer-events-none' : ''}`}
           />
         </div>
 
@@ -560,7 +561,7 @@ export default function VoiceControlledForm() {
                 ? 'border-blue-500 ring-2 ring-blue-200'
                 : 'border-gray-300'
               } rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 ${isEditMode && !canEdit ? 'bg-gray-100' : ''
-              }`}
+              } ${listening ? 'pointer-events-none' : ''}`}
           />
         </div>
 
@@ -587,7 +588,7 @@ export default function VoiceControlledForm() {
                 ? 'border-blue-500 ring-2 ring-blue-200'
                 : 'border-gray-300'
               } rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 ${isEditMode && !canEdit ? 'bg-gray-100' : ''
-              }`}
+              } ${listening ? 'pointer-events-none' : ''}`}
           />
         </div>
 
@@ -702,9 +703,9 @@ export default function VoiceControlledForm() {
           <div className="mt-4 bg-yellow-50 p-3 rounded-md border border-yellow-200">
             <p className="text-sm text-gray-700 font-medium">Voice Commands:</p>
             <ul className="list-none pl-5 text-sm text-gray-600 mt-1">
-              <li>"next field" - Move to the next input</li>
-              <li>"previous field" - Move to the previous input</li>
-              <li>"clearfield" - Clear the current field</li>
+              <li>"next input" - Move to the next input</li>
+              <li>"previous input" - Move to the previous input</li>
+              <li>"clear input" - Clear the current field</li>
               <li>"submit form" - Submit the form</li>
             </ul>
           </div>
