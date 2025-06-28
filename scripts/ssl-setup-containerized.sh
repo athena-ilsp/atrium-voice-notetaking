@@ -418,10 +418,21 @@ main() {
         case $dns_choice in
             1)
                 # GoDaddy
-                GODADDY_API_KEY=$(prompt_input "Enter GoDaddy API Key" "${GODADDY_API_KEY:-}")
+                GODADDY_INI="./godaddy.ini"
+                if [ -f "$GODADDY_INI" ]; then
+                    echo -e "${GREEN}Using existing GoDaddy credentials file: $GODADDY_INI${NC}"
+                else
+                    echo -e "${YELLOW}GoDaddy credentials file not found. Please enter your API key and secret.${NC}"
+                    GODADDY_API_KEY=$(prompt_input "Enter GoDaddy API Key" "${GODADDY_API_KEY:-}")
+                    GODADDY_API_SECRET=$(prompt_input "Enter GoDaddy API Secret" "${GODADDY_API_SECRET:-}")
+                    echo "dns_godaddy_api_key = $GODADDY_API_KEY" > "$GODADDY_INI"
+                    echo "dns_godaddy_api_secret = $GODADDY_API_SECRET" >> "$GODADDY_INI"
+                    chmod 600 "$GODADDY_INI"
+                    echo -e "${GREEN}GoDaddy credentials file created: $GODADDY_INI${NC}"
+                fi
                 certbot certonly \
                     --dns-godaddy \
-                    --dns-godaddy-credentials /path/to/godaddy.ini \
+                    --dns-godaddy-credentials "$GODADDY_INI" \
                     -d "$DOMAIN" \
                     --email "$EMAIL" \
                     --agree-tos \
@@ -429,10 +440,19 @@ main() {
                 ;;
             2)
                 # Cloudflare
-                CLOUDFLARE_API_KEY=$(prompt_input "Enter Cloudflare API Key" "${CLOUDFLARE_API_KEY:-}")
+                CLOUDFLARE_INI="./cloudflare.ini"
+                if [ -f "$CLOUDFLARE_INI" ]; then
+                    echo -e "${GREEN}Using existing Cloudflare credentials file: $CLOUDFLARE_INI${NC}"
+                else
+                    echo -e "${YELLOW}Cloudflare credentials file not found. Please enter your API token.${NC}"
+                    CLOUDFLARE_API_TOKEN=$(prompt_input "Enter Cloudflare API Token" "${CLOUDFLARE_API_TOKEN:-}")
+                    echo "dns_cloudflare_api_token = $CLOUDFLARE_API_TOKEN" > "$CLOUDFLARE_INI"
+                    chmod 600 "$CLOUDFLARE_INI"
+                    echo -e "${GREEN}Cloudflare credentials file created: $CLOUDFLARE_INI${NC}"
+                fi
                 certbot certonly \
                     --dns-cloudflare \
-                    --dns-cloudflare-credentials /path/to/cloudflare.ini \
+                    --dns-cloudflare-credentials "$CLOUDFLARE_INI" \
                     -d "$DOMAIN" \
                     --email "$EMAIL" \
                     --agree-tos \
