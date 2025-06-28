@@ -17,6 +17,22 @@ YELLOW='\033[1;33m'
 BLUE='\033[0;34m'
 NC='\033[0m' # No Color
 
+# Function to prompt for input with default
+prompt_input() {
+    local prompt="$1"
+    local default="$2"
+    local response
+
+    echo -ne "${YELLOW}$prompt [$default]: ${NC}" >&2
+    read -r response
+
+    if [ -z "$response" ]; then
+        echo "$default"
+    else
+        echo "$response"
+    fi
+}
+
 echo -e "${GREEN}🔒 Containerized Let's Encrypt SSL Setup for Voice Note Taking App${NC}"
 echo "=================================================================="
 
@@ -424,16 +440,16 @@ main() {
                 ;;
             3)
                 # Manual DNS setup
-                echo -e \"${YELLOW}You will be prompted to create a DNS TXT record for domain validation.${NC}\"
-                certbot -d \"$DOMAIN\" --manual --preferred-challenges dns certonly
+                echo -e "${YELLOW}You will be prompted to create a DNS TXT record for domain validation.${NC}"
+                certbot -d "$DOMAIN" --manual --preferred-challenges dns certonly
                 ;;
             *)
-                echo -e \"${RED}Invalid choice. Please run the script again and select a valid option.${NC}\"
+                echo -e "${RED}Invalid choice. Please run the script again and select a valid option.${NC}"
                 exit 1
                 ;;
         esac
     else
-        echo -e \"${GREEN}✅ Frontend is using standard ports. No DNS-01 challenge needed.${NC}\"
+        echo -e "${GREEN}✅ Frontend is using standard ports. No DNS-01 challenge needed.${NC}"
     fi
 
     if obtain_certificate; then
