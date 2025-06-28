@@ -387,6 +387,55 @@ main() {
     update_env_config
     start_http_app
     
+    # Check if frontend is using non-standard ports
+    if [[ "$FRONTEND_HTTP_PORT" != "80" && "$FRONTEND_HTTPS_PORT" != "443" ]]; then
+        echo -e "${YELLOW}⚙️  Frontend is using non-standard ports: HTTP $FRONTEND_HTTP_PORT, HTTPS $FRONTEND_HTTPS_PORT${NC}"
+        echo -e "${YELLOW}🔑 Setting up SSL certificates using DNS-01 challenge...${NC}"
+
+        # Prompt for DNS provider
+        echo -e "${YELLOW}Select DNS provider for DNS-01 challenge:${NC}"
+        echo "1. GoDaddy"
+        echo "2. Cloudflare"
+        echo "3. Manual DNS setup"
+        read -p "Enter the number of your choice: " dns_choice
+
+        case $dns_choice in
+            1)
+                # GoDaddy
+                GODADDY_API_KEY=$(prompt_input "Enter GoDaddy API Key" "${GODADDY_API_KEY:-}")
+                certbot certonly \
+                    --dns-godaddy \
+                    --dns-godaddy-credentials /path/to/godaddy.ini \
+                    -d "$DOMAIN" \
+                    --email "$EMAIL" \
+                    --agree-tos \
+                    --non-interactive
+                ;;
+            2)
+                # Cloudflare
+                CLOUDFLARE_API_KEY=$(prompt_input "Enter Cloudflare API Key" "${CLOUDFLARE_API_KEY:-}")
+                certbot certonly \
+                    --dns-cloudflare \
+                    --dns-cloudflare-credentials /path/to/cloudflare.ini \
+                    -d "$DOMAIN" \
+                    --email "$EMAIL" \
+                    --agree-tos \
+                    --non-interactive
+                ;;
+            3)
+                # Manual DNS setup
+                echo -e \"${YELLOW}You will be prompted to create a DNS TXT record for domain validation.${NC}\"
+                certbot -d \"$DOMAIN\" --manual --preferred-challenges dns certonly
+                ;;
+            *)
+                echo -e \"${RED}Invalid choice. Please run the script again and select a valid option.${NC}\"
+                exit 1
+                ;;
+        esac
+    else
+        echo -e \"${GREEN}✅ Frontend is using standard ports. No DNS-01 challenge needed.${NC}\"
+    fi
+
     if obtain_certificate; then
         start_ssl_app
         setup_auto_renewal_info
