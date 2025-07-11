@@ -1,6 +1,17 @@
 import { useEffect, useRef, useState, useCallback } from "react";
 
-export function useWebSocketASR({ commands = [], onTranscription, onFlushText }) {
+export function useWebSocketASR({ 
+  currentField = 'title',
+  currentFieldValue = '',
+  onFieldUpdate,
+  onCommands,
+  asrOptions = {
+    use_vad: true,
+    vad_threshold: 0.5,
+    language: 'en',
+    return_full: false
+  }
+}) {
   const [isListening, setIsListening] = useState(false);
   const [transcript, setTranscript] = useState('');
   const [websocket, setWebsocket] = useState(null);
@@ -8,138 +19,91 @@ export function useWebSocketASR({ commands = [], onTranscription, onFlushText })
   const [mediaStreamSource, setMediaStreamSource] = useState(null);
   const [audioStream, setAudioStream] = useState(null);
   const [processor, setProcessor] = useState(null);
-  const lastTranscriptRef = useRef(''); // Track last complete transcript
   const heartbeatRef = useRef(null); // Timer to detect ASR silence
 
-  // Store commands in ref to avoid dependency issues
-  const commandsRef = useRef(commands);
+  // 🔧 Use refs to avoid stale closure issues
+  const currentFieldRef = useRef(currentField);
+  const currentFieldValueRef = useRef(currentFieldValue);
+  const onFieldUpdateRef = useRef(onFieldUpdate);
+  const onCommandsRef = useRef(onCommands);
+
+  // Keep refs updated
   useEffect(() => {
-    commandsRef.current = commands;
-  }, [commands]);
+    currentFieldRef.current = currentField;
+    currentFieldValueRef.current = currentFieldValue;
+    onFieldUpdateRef.current = onFieldUpdate;
+    onCommandsRef.current = onCommands;
+  }, [currentField, currentFieldValue, onFieldUpdate, onCommands]);
 
-  // 🧠 Parse entire transcript into complete form state
-  const parseTranscriptToFormState = useCallback((transcript) => {
-    const fieldNames = ['title', 'description', 'interpretation'];
-    let currentFieldIndex = 0;
+  // Process incremental transcription chunks
+  const processIncrementalTranscription = useCallback((newChunk) => {
+    console.log(`🎤 New chunk: "${newChunk}"`);
     
-    const formState = {
-      fields: { title: '', description: '', interpretation: '' },
-      currentFieldIndex: 0, // Add current field tracking
-      currentField: 'title', // Add current field name
-      commands: []
-    };
-
-    // Split by command patterns - include optional punctuation after commands to consume it entirely
-    const segments = transcript.split(/\b((?:next input|previous input|clear input|clearinput|submit form)[.,!?]*)\b/gi);
-
-    
-    for (let i = 0; i < segments.length; i++) {
-      const segment = segments[i].trim();
-      
-      if (!segment) continue;
-      
-      const lowerSegment = segment.toLowerCase();
-      const cleanSegment = lowerSegment.replace(/[.,!?]+$/, ''); // Remove trailing punctuation for comparison
-      
-      if (cleanSegment === 'next input') {
-        currentFieldIndex = Math.min(currentFieldIndex + 1, fieldNames.length - 1);
-        formState.commands.push('next input');
-      } else if (cleanSegment === 'previous input') {
-        currentFieldIndex = Math.max(currentFieldIndex - 1, 0);
-        formState.commands.push('previous input');
-      } else if (cleanSegment === 'clear input' || cleanSegment === 'clearinput') {
-        formState.fields[fieldNames[currentFieldIndex]] = '';
-        formState.commands.push('clear input');
-      } else if (cleanSegment === 'submit form') {
-        formState.commands.push('submit form');
-      } else {
-        // Regular text - add to current field
-        const processedText = segment
-          .replace(/\bunderscore\b/gi, '_')
-          .replace(/\bhashtag\b/gi, '#')
-          .trim();
-        
-        if (processedText) {
-          const currentField = fieldNames[currentFieldIndex];
-          const currentValue = formState.fields[currentField];
-          formState.fields[currentField] = currentValue + (currentValue ? ' ' : '') + processedText;
-        }
-      }
-    }
-    
-    // 🧽 CLEAN UP TEXT ARTIFACTS - Remove leftover punctuation and normalize spacing
-    for (const fieldName of fieldNames) {
-      if (formState.fields[fieldName]) {
-        formState.fields[fieldName] = formState.fields[fieldName]
-          // Remove leading punctuation (periods, commas at start)
-          .replace(/^\s*[.,!?]+\s*/, '')
-          // Remove standalone punctuation tokens (just punctuation surrounded by spaces)
-          .replace(/\s+[.,!?]+\s+/g, ' ')
-          // Remove trailing punctuation followed by spaces
-          .replace(/[.,!?]+\s+/g, ' ')
-          // Replace multiple spaces with single space
-          .replace(/\s+/g, ' ')
-          // Final trim
-          .trim();
-      }
-    }
-    
-    // Update final field state
-    formState.currentFieldIndex = currentFieldIndex;
-    formState.currentField = fieldNames[currentFieldIndex];
-    
-    return formState;
-  }, []);
-
-  // Execute commands found in transcript
-  const executeCommands = useCallback((commands) => {
-    const currentCommands = commandsRef.current;
-    const uniqueCommands = [...new Set(commands)]; // Remove duplicates
-    
-    for (const command of uniqueCommands) {
-      const commandObj = currentCommands.find(cmd => cmd.command === command);
-      if (commandObj && commandObj.command !== "*") {
-        commandObj.callback();
-      }
-    }
-  }, []);
-
-  // 🧠 BRAIN'S STATELESS TRANSCRIPT PARSER - Conquer the world with simplicity!
-  const processTranscription = useCallback((currentTranscript) => {
-    console.log(`🧠 transcript: "${currentTranscript}"`);
-    
-    setTranscript(currentTranscript);
-    
-    if (onTranscription) {
-      onTranscription(currentTranscript);
-    }
-
-    // Skip if this is the same transcript as the last one (exact duplicate)
-    if (currentTranscript === lastTranscriptRef.current) {
-      console.log(`⏭️ Same transcript, skipping: "${currentTranscript}"`);
+    if (!newChunk.trim()) {
+      console.log("📭 Empty chunk, skipping");
       return;
     }
 
-    // 🌟 THE MAGIC: Parse entire transcript and rebuild form state from scratch
-    const formState = parseTranscriptToFormState(currentTranscript);
+    // 🔧 Get CURRENT values from refs (not stale closure)
+    const currentFieldName = currentFieldRef.current;
+    const currentValue = currentFieldValueRef.current;
+
+    console.log(`📍 Processing for field: ${currentFieldName}, current value: "${currentValue}"`);
+
+    // 1. Concatenate existing field value + new chunk
+    const combinedText = currentValue + (currentValue ? ' ' : '') + newChunk;
     
-    // Execute any commands found
-    if (formState.commands.length > 0) {
-      console.log(`🎯 Executing commands: ${formState.commands.join(', ')}`);
-      executeCommands(formState.commands);
+    // 2. Command detection regex (case-insensitive, with optional punctuation)
+    const commandRegex = /\b(next input|previous input|clear input|clearinput|submit form)[.,!?]*\b/gi;
+    
+    // 3. Extract commands and clean text
+    const commands = [];
+    let cleanedText = combinedText.replace(commandRegex, (match) => {
+      const cleanCommand = match.toLowerCase().replace(/[.,!?]+$/, '');
+      commands.push(cleanCommand);
+      console.log(`🎯 Detected command: "${cleanCommand}"`);
+      return ''; // Replace with empty string instead of space
+    });
+    
+    // 4. Clean up extra spaces and punctuation more thoroughly
+    cleanedText = cleanedText
+      .replace(/\bunderscore\b/gi, '_')     // Handle special words
+      .replace(/\bhashtag\b/gi, '#')
+      .replace(/\s+/g, ' ')                // Multiple spaces -> single space
+      .replace(/^\s+|\s+$/g, '')           // Trim start and end
+      .replace(/\s+([.,!?])/g, '$1')       // Remove spaces before punctuation
+      .replace(/([.,!?])\s*([.,!?])+/g, '$1'); // Remove duplicate punctuation
+    
+    console.log(`📝 Cleaned text: "${cleanedText}"`);
+    
+    // 5. 🔧 EXECUTE COMMANDS FIRST (so focus changes before field update)
+    if (commands.length > 0 && onCommandsRef.current) {
+      console.log(`🚀 Executing commands FIRST: ${commands.join(', ')}`);
+      onCommandsRef.current(commands);
     }
 
-    // Send complete form state to callback (if we have a wildcard handler)
-    const currentCommands = commandsRef.current;
-    const wildcardCommand = currentCommands.find(cmd => cmd.command === "*");
+    // 6. 🔧 Check if clear command was executed - if so, DON'T update field
+    const hasClearCommand = commands.some(cmd => cmd === 'clear input' || cmd === 'clearinput');
     
-    if (wildcardCommand) {
-      console.log(`Rebuilding form:`, formState.fields);
-      wildcardCommand.callback(formState);
+    if (hasClearCommand) {
+      console.log(`🧹 Clear command executed - skipping field update to keep field empty`);
+    } else {
+      // 7. Update field with cleaned text (will use CURRENT field after focus change)
+      // Wait a tiny bit for focus change to take effect
+      setTimeout(() => {
+        const finalFieldName = currentFieldRef.current; // Get field AFTER commands executed
+        console.log(`📝 Updating field: ${finalFieldName} = "${cleanedText}"`);
+        
+        if (onFieldUpdateRef.current) {
+          onFieldUpdateRef.current(finalFieldName, cleanedText);
+        }
+      }, 0); // setTimeout 0 ensures commands execute first
     }
-
-    lastTranscriptRef.current = currentTranscript;
-  }, [onTranscription, parseTranscriptToFormState, executeCommands]);
+    
+    // Update transcript state for display
+    setTranscript(newChunk);
+    
+  }, []); // 🔧 Empty dependency array since we use refs
 
   // Get WebSocket URL from environment variables
   const getWebSocketUrl = () => {
@@ -147,17 +111,6 @@ export function useWebSocketASR({ commands = [], onTranscription, onFlushText })
     const token = import.meta.env.VITE_ASR_TOKEN || "YOUR_JWT_TOKEN_HERE";
     return `${wsUrl}?token=${token}`;
   };
-
-  // Function to flush remaining text - simplified for new approach
-  const flushRemainingText = useCallback(() => {
-    // With the new incremental approach, no need to flush - text is processed immediately
-    console.log(`🚰 Flush called - no remaining text with incremental processing`);
-    
-    // Call external flush callback if provided
-    if (onFlushText) {
-      onFlushText('');
-    }
-  }, [onFlushText]);
 
   // Initialize WebSocket connection
   const initializeWebSocket = useCallback(() => {
@@ -180,9 +133,9 @@ export function useWebSocketASR({ commands = [], onTranscription, onFlushText })
             console.warn("⚠️ ASR hasn't responded in 10 seconds - server may be down");
           }, 10000);
 
-          // Handle empty transcriptions (server is responding but no speech detected)
+          // Handle incremental transcriptions (including empty ones)
           if (data.transcription.trim()) {
-            processTranscription(data.transcription);
+            processIncrementalTranscription(data.transcription);
           } else {
             console.log("📭 ASR returned empty transcription (silence or no speech)");
           }
@@ -213,7 +166,7 @@ export function useWebSocketASR({ commands = [], onTranscription, onFlushText })
     };
 
     return ws;
-  }, [processTranscription]);
+  }, [processIncrementalTranscription]);
 
   // Start listening function
   const startListening = useCallback(async () => {
@@ -239,12 +192,17 @@ export function useWebSocketASR({ commands = [], onTranscription, onFlushText })
         });
       }
 
-      // Send initial start message
+      // Send initial start message with ASR options
       const startMessage = {
+        voice_search: false,
         command: "start",
         type: "stream",
-        language: "en"
+        use_vad: asrOptions.use_vad,
+        vad_threshold: asrOptions.vad_threshold,
+        return_full: asrOptions.return_full,
+        language: asrOptions.language
       };
+      console.log("🚀 Starting ASR with options:", startMessage);
       ws.send(JSON.stringify(startMessage));
 
       // Get microphone access
@@ -293,7 +251,7 @@ export function useWebSocketASR({ commands = [], onTranscription, onFlushText })
       console.error("Error starting WebSocket ASR:", error);
       throw error;
     }
-  }, [isListening, websocket, initializeWebSocket]);
+  }, [isListening, websocket, initializeWebSocket, asrOptions]);
 
   // Stop listening function
   const stopListening = useCallback(() => {
@@ -329,19 +287,11 @@ export function useWebSocketASR({ commands = [], onTranscription, onFlushText })
         websocket.send(JSON.stringify(stopMessage));
       }
 
-      // MediaRecorder cleanup handled by processor.stop() above
-
-      // Flush any remaining text before clearing
-      flushRemainingText();
-
-      // Clear transcription state for fresh start
-      lastTranscriptRef.current = '';
-
       setIsListening(false);
     } catch (error) {
       console.error("Error stopping WebSocket ASR:", error);
     }
-  }, [isListening, audioStream, audioContext, processor, mediaStreamSource, websocket, flushRemainingText]);
+  }, [isListening, audioStream, audioContext, processor, mediaStreamSource, websocket]);
 
   // Reset transcript function
   const resetTranscript = useCallback(() => {
@@ -364,7 +314,6 @@ export function useWebSocketASR({ commands = [], onTranscription, onFlushText })
     resetTranscript,
     startListening,
     stopListening,
-    flushRemainingText,
     browserSupportsSpeechRecognition: () => true, // WebSocket ASR doesn't depend on browser support
   };
 } 

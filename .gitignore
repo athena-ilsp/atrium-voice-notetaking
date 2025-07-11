@@ -70,3 +70,4 @@ frontend/app/.DS_Store
 frontend/app/Thumbs.db
 backend/populate_mock.py
 frontend/package-lock.json
+frontend/asr_demo.html

@@ -1,7 +1,7 @@
-import React, { useState, useRef, useEffect, useCallback, useMemo } from "react";
+import React, { useState, useRef, useEffect, useCallback } from "react";
 import { useWebSocketASR } from "../hooks/useWebSocketASR";
 
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams, useLocation } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 
 import { useRegisterUnsavedChanges } from "../components/NavLinkWithWarning";
@@ -35,8 +35,35 @@ export default function VoiceControlledForm() {
   const [existingRecordingUrl, setExistingRecordingUrl] = useState(null);
 
   const navigate = useNavigate();
+  const location = useLocation();
   const { user, logout } = useAuth();
   const { id } = useParams(); // Get the form ID from URL parameters
+
+  // Reset form to empty state
+  const resetFormToNew = useCallback(() => {
+    console.log('🔄 Resetting form to new state');
+    setIsEditMode(false);
+    setIsLoading(false);
+    setCanEdit(true);
+    setSubmitError('');
+    setSubmitted(false);
+    setExistingRecordingUrl(null);
+    
+    const emptyFormData = { title: '', description: '', interpretation: '' };
+    setFormData(emptyFormData);
+    setInitialFormData(emptyFormData);
+    
+    setFormModified(false);
+    setCursorPositions({ title: 0, description: 0, interpretation: 0 });
+    setFocusedField('title');
+  }, []);
+
+  // Detect navigation to new form route (even if already there)
+  useEffect(() => {
+    if (!id && location.pathname === '/voice-form') {
+      resetFormToNew();
+    }
+  }, [id, location.pathname, resetFormToNew]);
 
   // Define hasUnsavedChanges condition - only if editable AND actually changed
   const hasUnsavedChanges =
@@ -133,14 +160,16 @@ export default function VoiceControlledForm() {
 
       fetchFormData();
     }
+  }, [id]);
 
-    // Clean up object URL when component unmounts
+  // Separate cleanup effect for existingRecordingUrl
+  useEffect(() => {
     return () => {
       if (existingRecordingUrl && existingRecordingUrl.startsWith('blob:')) {
         URL.revokeObjectURL(existingRecordingUrl);
       }
     };
-  }, [id]);
+  }, [existingRecordingUrl]);
 
   const fieldRefs = {
     title: useRef(null),
@@ -285,26 +314,20 @@ export default function VoiceControlledForm() {
     setCursorPositions((prev) => ({ ...prev, [field]: cursorPos }));
   }, []);
 
-  // 🧠 BRAIN'S STATELESS FORM UPDATER - Rebuild entire form from transcript!
-  const updateFormFromTranscript = useCallback((formState) => {
-    console.log("🎨 Brain rebuilding form from transcript:", formState);
-
-    // Set the entire form state at once - stateless and deterministic!
-    setFormData(formState.fields);
-
-    // 🎯 Set focus based on transcript parsing - no more race conditions!
-    setFocusedField(formState.currentField);
+  // 🎯 Simple field update from ASR - no more complex form state rebuilding!
+  const handleFieldUpdate = useCallback((fieldName, newValue) => {
+    console.log(`📝 ASR updating ${fieldName}: "${newValue}"`);
+    setFormData((prev) => ({ ...prev, [fieldName]: newValue }));
 
     // Update form modification status
-    const hasChanged = 
-      formState.fields.title !== initialFormData.title ||
-      formState.fields.description !== initialFormData.description ||
-      formState.fields.interpretation !== initialFormData.interpretation;
-    
-    setFormModified(hasChanged);
+    const updatedFormData = { ...formData, [fieldName]: newValue };
+    const hasChanged =
+      updatedFormData.title !== initialFormData.title ||
+      updatedFormData.description !== initialFormData.description ||
+      updatedFormData.interpretation !== initialFormData.interpretation;
 
-    console.log(`✨ Form conquered! Current field: ${formState.currentField}`);
-  }, [initialFormData]);
+    setFormModified(hasChanged);
+  }, [formData, initialFormData]);
 
   // Store stopWebSocketListening in a ref to avoid circular dependency
   const stopListeningRef = useRef();
@@ -318,33 +341,30 @@ export default function VoiceControlledForm() {
     handleSubmit();
   }, [handleSubmit]);
 
-  // 🧠 BRAIN'S COMMAND ARRAY - Simplified for world domination!
-  const commands = useMemo(() => [
-    {
-      command: "next input",
-      callback: () => moveFocus(1),
-    },
-    {
-      command: "previous input", 
-      callback: () => moveFocus(-1),
-    },
-    {
-      command: "clear input",
-      callback: () => clearField(),
-    },
-    {
-      command: "clearinput",
-      callback: () => clearField(),
-    },
-    {
-      command: "submit form",
-      callback: handleSubmitCommand,
-    },
-    {
-      command: "*", // Receives the complete form state from Brain's parser
-      callback: (formState) => updateFormFromTranscript(formState),
-    },
-  ], [moveFocus, clearField, updateFormFromTranscript, handleSubmitCommand]);
+  // 🎯 Execute commands detected by ASR
+  const executeDetectedCommands = useCallback((commands) => {
+    const uniqueCommands = [...new Set(commands)]; // Remove duplicates
+    
+    for (const command of uniqueCommands) {
+      console.log(`🚀 Executing command: "${command}"`);
+      
+      switch (command) {
+        case 'next input':
+          moveFocus(1);
+          break;
+        case 'previous input':
+          moveFocus(-1);
+          break;
+        case 'clear input':
+        case 'clearinput':
+          clearField();
+          break;
+        case 'submit form':
+          handleSubmitCommand();
+          break;
+      }
+    }
+  }, [moveFocus, clearField, handleSubmitCommand]);
 
   const { 
     transcript, 
@@ -352,7 +372,18 @@ export default function VoiceControlledForm() {
     startListening: startWebSocketListening, 
     stopListening: stopWebSocketListening,
     resetTranscript
-  } = useWebSocketASR({ commands });
+  } = useWebSocketASR({ 
+    currentField: focusedField,
+    currentFieldValue: formData[focusedField] || '',
+    onFieldUpdate: handleFieldUpdate,
+    onCommands: executeDetectedCommands,
+    asrOptions: {
+      use_vad: true,
+      vad_threshold: 0.5,
+      language: 'en',
+      return_full: false
+    }
+  });
 
   // Store the stopWebSocketListening function in the ref
   useEffect(() => {
