@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect, useCallback } from "react";
 import { useWebSocketASR } from "../hooks/useWebSocketASR";
 
-import { useNavigate, useParams, useLocation } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 
 import { useRegisterUnsavedChanges } from "../components/NavLinkWithWarning";
@@ -35,7 +35,6 @@ export default function VoiceControlledForm() {
   const [existingRecordingUrl, setExistingRecordingUrl] = useState(null);
 
   const navigate = useNavigate();
-  const location = useLocation();
   const { user, logout } = useAuth();
   const { id } = useParams(); // Get the form ID from URL parameters
 
@@ -58,12 +57,12 @@ export default function VoiceControlledForm() {
     setFocusedField('title');
   }, []);
 
-  // Detect navigation to new form route (even if already there)
+  // Reset form when switching to new form mode (no ID) or when reset param is present
   useEffect(() => {
-    if (!id && location.pathname === '/voice-form') {
+    if (!id) {
       resetFormToNew();
     }
-  }, [id, location.pathname, resetFormToNew]);
+  }, [id, resetFormToNew]);
 
   // Define hasUnsavedChanges condition - only if editable AND actually changed
   const hasUnsavedChanges =
@@ -429,6 +428,17 @@ export default function VoiceControlledForm() {
     }
     // eslint-disable-next-line
   }, [listening]);
+
+  // Expose functions globally for Header component
+  useEffect(() => {
+    window.resetVoiceForm = resetFormToNew;
+    window.checkUnsavedChanges = () => hasUnsavedChanges;
+    
+    return () => {
+      delete window.resetVoiceForm;
+      delete window.checkUnsavedChanges;
+    };
+  }, [resetFormToNew, hasUnsavedChanges]);
 
   if (!browserSupported) {
     return (

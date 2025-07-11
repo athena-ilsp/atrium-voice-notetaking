@@ -1,5 +1,5 @@
 import React from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useLocation, useParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import NavLinkWithWarning from './NavLinkWithWarning';
 import LogoImg from '../assets/BrandmarkWhite.png';
@@ -7,10 +7,42 @@ import LogoImg from '../assets/BrandmarkWhite.png';
 function Header() {
   const { logout, isAuthenticated } = useAuth();  // TODO: user
   const navigate = useNavigate();
+  const location = useLocation();
+  const { id } = useParams();
 
   const handleLogout = () => {
     logout();
     navigate('/login');
+  };
+
+  // Handle "New Sheet" click with unsaved changes check
+  const handleNewSheetClick = (e) => {
+    // Check if we're already on the new form route (no ID)
+    const isOnNewForm = location.pathname === '/voice-form' && !id;
+    
+    if (isOnNewForm) {
+      e.preventDefault(); // Prevent normal navigation
+      
+      // Check if there are unsaved changes by looking for the reset function
+      if (window.resetVoiceForm) {
+        // Check if form has unsaved data
+        const hasUnsavedChanges = window.checkUnsavedChanges && window.checkUnsavedChanges();
+        
+        if (hasUnsavedChanges) {
+          const confirmed = window.confirm('You have unsaved changes. Are you sure you want to start a new form?');
+          if (confirmed) {
+            window.resetVoiceForm();
+          }
+        } else {
+          // No unsaved changes, just reset anyway for consistency
+          window.resetVoiceForm();
+        }
+      } else {
+        // Fallback: force navigation with reset parameter
+        navigate('/voice-form?reset=true', { replace: true });
+      }
+    }
+    // If not on new form route, let NavLinkWithWarning handle it normally
   };
 
   return (
@@ -44,6 +76,7 @@ function Header() {
                     isActive ? 'bg-gray-900 font-medium' : ''
                   }`
                 }
+                onClick={handleNewSheetClick}
               >
                 New sheet
               </NavLinkWithWarning>
