@@ -1,5 +1,3 @@
-// DELETE ME
-
 import { useEffect } from 'react';
 
 /**

@@ -19,7 +19,8 @@ export const requestWakeLock = async () => {
     wakeLock = await navigator.wakeLock.request('screen');
     
     wakeLock.addEventListener('release', () => {
-      console.log('Screen Wake Lock released:', wakeLock.released);
+      const wasReleased = wakeLock?.released ?? true; // Capture state before nullifying
+      console.log('Screen Wake Lock released:', wasReleased);
       wakeLock = null;
     });
     

@@ -8,7 +8,7 @@ import App from './App.jsx';
 createRoot(document.getElementById('root')).render(
     // basename='/': Serves app from root path for Docker compatibility
     // For subdirectory deployment, use: basename='/atrium/'
-    <BrowserRouter basename='/'>
+    <BrowserRouter basename='/atrium/'>
         <App />
     </BrowserRouter>
 );

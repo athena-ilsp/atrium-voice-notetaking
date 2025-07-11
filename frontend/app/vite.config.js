@@ -5,7 +5,7 @@ import react from '@vitejs/plugin-react-swc';
 export default defineConfig({
     // base: '/': Serves assets from root path for Docker compatibility  
     // For subdirectory deployment, use: base: '/atrium/'
-    base: '/',
+    base: '/atrium/',
     plugins: [react()],
     server: {
         port: 4000, // Change this to your desired port
