@@ -4,6 +4,7 @@ import Header from './components/Header';
 import Footer from './components/Footer';
 import AboutPage from './pages/AboutPage';
 import VoiceControlledForm from './pages/VoiceControlledForm';
+import VoiceControlledFormBorges from './pages/VoiceControlledForm-borges';
 import ASRTestPage from './pages/ASRTestPage';
 import ASRTestOriginalPage from './pages/ASRTestOriginalPage';
 import FormSubmissionsTable from './components/FormSubmissionsTable';
@@ -67,7 +68,8 @@ function App() {
                     </ProtectedRoute>
                   } /> */}
 
-                                <Route path="/voice-form" element={
+                                {/* Original VoiceControlledForm routes - commented out */}
+                                {/* <Route path="/voice-form" element={
                                     <ProtectedRoute>
                                         <VoiceControlledForm />
                                     </ProtectedRoute>
@@ -76,6 +78,19 @@ function App() {
                                 <Route path="/voice-form/:id" element={
                                     <ProtectedRoute>
                                         <VoiceControlledForm />
+                                    </ProtectedRoute>
+                                } /> */}
+
+                                {/* VoiceControlledFormBorges routes - using Borges ASR service */}
+                                <Route path="/voice-form" element={
+                                    <ProtectedRoute>
+                                        <VoiceControlledFormBorges />
+                                    </ProtectedRoute>
+                                } />
+
+                                <Route path="/voice-form/:id" element={
+                                    <ProtectedRoute>
+                                        <VoiceControlledFormBorges />
                                     </ProtectedRoute>
                                 } />
 
