@@ -472,7 +472,7 @@ export default function VoiceControlledFormBorges() {
   return (
     <div className="container mx-auto px-4 py-8 max-w-2xl">
       <h2 className="text-3xl font-bold mb-6 text-center">
-        {isEditMode ? 'Edit Context Sheet (Borges ASR)' : 'New Context Sheet (Borges ASR)'}
+        {isEditMode ? 'Edit Context Sheet' : 'New Context Sheet'}
       </h2>
 
       {isLoading && (

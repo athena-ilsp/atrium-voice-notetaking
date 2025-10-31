@@ -102,7 +102,7 @@ export function useWebSocketASRBorges({
 
   // Get Borges WebSocket URL with authentication
   const getWebSocketUrl = () => {
-    const wsUrl = "ws://borges.ilsp.gr:8080/api/asr-streaming";
+    const wsUrl = import.meta.env.VITE_ASR_API_URL || "ws://borges.ilsp.gr:8080/api/asr-streaming";
     const apiKey = import.meta.env.VITE_ASR_TOKEN || "public_token";
     // Authenticate using URL parameter as per Borges documentation
     return `${wsUrl}?auth_id=${apiKey}`;
