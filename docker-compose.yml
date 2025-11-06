@@ -3,21 +3,23 @@ services:
     build: ./backend
     container_name: archeonotes_backend
     ports:
-      - "${SERVER_PORT:-9500}:${SERVER_PORT:-9500}"
+      - "${SERVER_PORT:-9501}:${SERVER_PORT:-9501}"
     command: [
         "sh",
         "-c",
-        "chmod +x ./wait_for_db.sh && dos2unix ./wait_for_db.sh && ./wait_for_db.sh db:5432 -- uvicorn server:app --host ${SERVER_HOST:-0.0.0.0} --port ${SERVER_PORT:-9500}"
+        #"chmod +x ./wait_for_db.sh && dos2unix ./wait_for_db.sh && ./wait_for_db.sh db:5432 -- uvicorn server:app --host ${SERVER_HOST:-0.0.0.0} --port ${SERVER_PORT:-9500}"
+        "chmod +x ./wait_for_db.sh && ./wait_for_db.sh db:${POSTGRES_PORT:-5432} -- uvicorn server:app --host ${SERVER_HOST:-0.0.0.0} --port ${SERVER_PORT:-9501}"
       ]
     volumes:
       - ./backend:/app
     environment:
       - SERVER_HOST=${SERVER_HOST:-0.0.0.0}
-      - SERVER_PORT=${SERVER_PORT:-9500}
+      - SERVER_PORT=${SERVER_PORT:-9501}
       - DATABASE_NAME=${DATABASE_NAME:-archeonotes.db}
       - POSTGRES_PORT=5432
     depends_on:
       - db
+    restart: always
 
   db:
     image: postgres:latest
@@ -30,7 +32,7 @@ services:
     ports:
       - "${POSTGRES_PORT:-6432}:5432"
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - ./postgres_data:/var/lib/postgresql/data
 
   frontend:
     build:
