@@ -1,6 +1,56 @@
 import { useEffect, useRef, useState, useCallback } from "react";
 import msgpack from "msgpack-lite";
 
+// Pre-compile regex patterns for number conversion (performance optimization)
+// These are compiled once and reused, rather than creating new regex objects on each call
+const NUMBER_CONVERSION_PATTERNS = (() => {
+  // Compound numbers (twenty-five, thirty-six, etc.) - single regex with alternation
+  const compoundPatterns = [
+    'twenty\\s*-?\\s*(?:five|six|seven|eight|nine)',
+    'thirty\\s*-?\\s*(?:one|two|three|four|five|six|seven|eight|nine)',
+    'forty\\s*-?\\s*(?:one|two|three|four|five|six|seven|eight|nine)',
+    'fifty\\s*-?\\s*(?:one|two|three|four|five|six|seven|eight|nine)',
+    'sixty\\s*-?\\s*(?:one|two|three|four|five|six|seven|eight|nine)',
+    'seventy\\s*-?\\s*(?:one|two|three|four|five|six|seven|eight|nine)',
+    'eighty\\s*-?\\s*(?:one|two|three|four|five|six|seven|eight|nine)',
+    'ninety\\s*-?\\s*(?:one|two|three|four|five|six|seven|eight|nine)'
+  ].join('|');
+  
+  const compoundRegex = new RegExp(`\\b(${compoundPatterns})\\b`, 'gi');
+  
+  // Mapping for compound number replacements (all variations: spaced, hyphenated, no space)
+  const compoundMap = new Map();
+  const tens = ['twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
+  const ones = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
+  
+  // Generate all compound numbers (21-29, 31-39, ..., 91-99)
+  tens.forEach((ten, tenIdx) => {
+    ones.forEach((one, oneIdx) => {
+      const num = String((tenIdx + 2) * 10 + (oneIdx + 1));
+      const variations = [
+        `${ten} ${one}`, `${ten}-${one}`, `${ten}${one}`
+      ];
+      variations.forEach(variation => compoundMap.set(variation, num));
+    });
+  });
+  
+  // Tens regex (simpler pattern)
+  const tensRegex = new RegExp('\\b(ten|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)(?![\\s-]*(?:one|two|three|four|five|six|seven|eight|nine))([\\.,\\s]|$)', 'gi');
+  const tensMap = new Map([
+    ['ten', '10'], ['twenty', '20'], ['thirty', '30'], ['forty', '40'], ['fifty', '50'],
+    ['sixty', '60'], ['seventy', '70'], ['eighty', '80'], ['ninety', '90']
+  ]);
+  
+  // Basic numbers 0-9
+  const basicRegex = new RegExp('\\b(zero|one|two|three|four|five|six|seven|eight|nine)\\b', 'gi');
+  const basicMap = new Map([
+    ['zero', '0'], ['one', '1'], ['two', '2'], ['three', '3'], ['four', '4'],
+    ['five', '5'], ['six', '6'], ['seven', '7'], ['eight', '8'], ['nine', '9']
+  ]);
+  
+  return { compoundRegex, compoundMap, tensRegex, tensMap, basicRegex, basicMap };
+})();
+
 export function useWebSocketASRBorges({ 
   currentField = 'title',
   currentFieldValue = '',
@@ -60,65 +110,33 @@ export function useWebSocketASRBorges({
       return ''; // Replace with empty string instead of space
     });
     
-    // 4. Convert number words to digits
+    // 4. Convert number words to digits (using pre-compiled regexes for performance)
     // First handle compound numbers (e.g., "twenty-five" → "25", "thirty-six" → "36")
-    const compoundNumbers = {
-      'twenty\\s*-?\\s*five': '25', 'twenty\\s*-?\\s*six': '26', 'twenty\\s*-?\\s*seven': '27',
-      'twenty\\s*-?\\s*eight': '28', 'twenty\\s*-?\\s*nine': '29',
-      'thirty\\s*-?\\s*one': '31', 'thirty\\s*-?\\s*two': '32', 'thirty\\s*-?\\s*three': '33',
-      'thirty\\s*-?\\s*four': '34', 'thirty\\s*-?\\s*five': '35', 'thirty\\s*-?\\s*six': '36',
-      'thirty\\s*-?\\s*seven': '37', 'thirty\\s*-?\\s*eight': '38', 'thirty\\s*-?\\s*nine': '39',
-      'forty\\s*-?\\s*one': '41', 'forty\\s*-?\\s*two': '42', 'forty\\s*-?\\s*three': '43',
-      'forty\\s*-?\\s*four': '44', 'forty\\s*-?\\s*five': '45', 'forty\\s*-?\\s*six': '46',
-      'forty\\s*-?\\s*seven': '47', 'forty\\s*-?\\s*eight': '48', 'forty\\s*-?\\s*nine': '49',
-      'fifty\\s*-?\\s*one': '51', 'fifty\\s*-?\\s*two': '52', 'fifty\\s*-?\\s*three': '53',
-      'fifty\\s*-?\\s*four': '54', 'fifty\\s*-?\\s*five': '55', 'fifty\\s*-?\\s*six': '56',
-      'fifty\\s*-?\\s*seven': '57', 'fifty\\s*-?\\s*eight': '58', 'fifty\\s*-?\\s*nine': '59',
-      'sixty\\s*-?\\s*one': '61', 'sixty\\s*-?\\s*two': '62', 'sixty\\s*-?\\s*three': '63',
-      'sixty\\s*-?\\s*four': '64', 'sixty\\s*-?\\s*five': '65', 'sixty\\s*-?\\s*six': '66',
-      'sixty\\s*-?\\s*seven': '67', 'sixty\\s*-?\\s*eight': '68', 'sixty\\s*-?\\s*nine': '69',
-      'seventy\\s*-?\\s*one': '71', 'seventy\\s*-?\\s*two': '72', 'seventy\\s*-?\\s*three': '73',
-      'seventy\\s*-?\\s*four': '74', 'seventy\\s*-?\\s*five': '75', 'seventy\\s*-?\\s*six': '76',
-      'seventy\\s*-?\\s*seven': '77', 'seventy\\s*-?\\s*eight': '78', 'seventy\\s*-?\\s*nine': '79',
-      'eighty\\s*-?\\s*one': '81', 'eighty\\s*-?\\s*two': '82', 'eighty\\s*-?\\s*three': '83',
-      'eighty\\s*-?\\s*four': '84', 'eighty\\s*-?\\s*five': '85', 'eighty\\s*-?\\s*six': '86',
-      'eighty\\s*-?\\s*seven': '87', 'eighty\\s*-?\\s*eight': '88', 'eighty\\s*-?\\s*nine': '89',
-      'ninety\\s*-?\\s*one': '91', 'ninety\\s*-?\\s*two': '92', 'ninety\\s*-?\\s*three': '93',
-      'ninety\\s*-?\\s*four': '94', 'ninety\\s*-?\\s*five': '95', 'ninety\\s*-?\\s*six': '96',
-      'ninety\\s*-?\\s*seven': '97', 'ninety\\s*-?\\s*eight': '98', 'ninety\\s*-?\\s*nine': '99'
-    };
-    
-    // Replace compound numbers first (before individual tens)
-    for (const [pattern, digit] of Object.entries(compoundNumbers)) {
-      const regex = new RegExp(`\\b${pattern}\\b`, 'gi');
-      cleanedText = cleanedText.replace(regex, digit);
-    }
+    cleanedText = cleanedText.replace(NUMBER_CONVERSION_PATTERNS.compoundRegex, (match) => {
+      // Normalize the match (remove extra spaces, handle hyphens)
+      const normalized = match.toLowerCase().replace(/\s+/g, ' ').replace(/\s*-?\s*/g, '-');
+      const normalizedSpaced = match.toLowerCase().replace(/\s*-?\s*/g, ' ');
+      const normalizedNoSpace = match.toLowerCase().replace(/\s*-?\s*/g, '');
+      
+      // Try to find in map (check all variations)
+      return NUMBER_CONVERSION_PATTERNS.compoundMap.get(normalized) ||
+             NUMBER_CONVERSION_PATTERNS.compoundMap.get(normalizedSpaced) ||
+             NUMBER_CONVERSION_PATTERNS.compoundMap.get(normalizedNoSpace) ||
+             match; // Fallback if not found
+    });
     
     // Handle tens (twenty, thirty, etc.) - must come after compound numbers
-    const tens = {
-      'ten': '10', 'twenty': '20', 'thirty': '30', 'forty': '40', 'fifty': '50',
-      'sixty': '60', 'seventy': '70', 'eighty': '80', 'ninety': '90'
-    };
-    
-    // Replace tens (only as whole words, and not if already part of a compound)
-    for (const [word, digit] of Object.entries(tens)) {
-      // Match tens: at word boundary, optionally after whitespace, followed by punctuation, space, or end
-      // Pattern: \s?word[\.,\s] or word at end of string
-      const regex = new RegExp(`(\\s|^)${word}(?![\\s-]*(?:one|two|three|four|five|six|seven|eight|nine))([\\.,\\s]|$)`, 'gi');
-      cleanedText = cleanedText.replace(regex, (match, p1, p2) => (p1 || '') + digit + (p2 || ''));
-    }
+    cleanedText = cleanedText.replace(NUMBER_CONVERSION_PATTERNS.tensRegex, (match, word, suffix) => {
+      const normalizedWord = word.toLowerCase();
+      const digit = NUMBER_CONVERSION_PATTERNS.tensMap.get(normalizedWord);
+      return digit ? digit + (suffix || '') : match;
+    });
     
     // Handle basic numbers 0-9
-    const numberWords = {
-      'zero': '0', 'one': '1', 'two': '2', 'three': '3', 'four': '4',
-      'five': '5', 'six': '6', 'seven': '7', 'eight': '8', 'nine': '9'
-    };
-    
-    // Replace number words with digits (case-insensitive, whole word only)
-    for (const [word, digit] of Object.entries(numberWords)) {
-      const regex = new RegExp(`\\b${word}\\b`, 'gi');
-      cleanedText = cleanedText.replace(regex, digit);
-    }
+    cleanedText = cleanedText.replace(NUMBER_CONVERSION_PATTERNS.basicRegex, (match) => {
+      const normalized = match.toLowerCase();
+      return NUMBER_CONVERSION_PATTERNS.basicMap.get(normalized) || match;
+    });
     
     // 5. Clean up extra spaces and punctuation more thoroughly
     cleanedText = cleanedText
