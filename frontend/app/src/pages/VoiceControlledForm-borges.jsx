@@ -326,6 +326,29 @@ export default function VoiceControlledFormBorges() {
       updatedFormData.interpretation !== initialFormData.interpretation;
 
     setFormModified(hasChanged);
+
+    // Scroll to show the latest text and position cursor at the end
+    setTimeout(() => {
+      const fieldElement = fieldRefs[fieldName]?.current;
+      if (fieldElement) {
+        const textLength = newValue.length;
+        
+        // For textareas, scroll to bottom to show latest text
+        if (fieldElement.tagName === 'TEXTAREA') {
+          fieldElement.scrollTop = fieldElement.scrollHeight;
+        }
+        
+        // For inputs, scroll horizontally to show the end
+        if (fieldElement.tagName === 'INPUT') {
+          fieldElement.scrollLeft = fieldElement.scrollWidth;
+        }
+        
+        // Set cursor position to the end
+        fieldElement.setSelectionRange(textLength, textLength);
+        setCursorPositions((prev) => ({ ...prev, [fieldName]: textLength }));
+      }
+    }, 0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [formData, initialFormData]);
 
   // Store stopWebSocketListening in a ref to avoid circular dependency
@@ -547,7 +570,7 @@ export default function VoiceControlledFormBorges() {
                 ? 'border-blue-500 ring-2 ring-blue-200'
                 : 'border-gray-300'
               } rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 ${isEditMode && !canEdit ? 'bg-gray-100' : ''
-              } ${listening ? 'pointer-events-none' : ''}`}
+              } `}  //${listening ? 'pointer-events-none' : ''} 
           />
         </div>
 
@@ -574,7 +597,7 @@ export default function VoiceControlledFormBorges() {
                 ? 'border-blue-500 ring-2 ring-blue-200'
                 : 'border-gray-300'
               } rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 ${isEditMode && !canEdit ? 'bg-gray-100' : ''
-              } ${listening ? 'pointer-events-none' : ''}`}
+              } `}  //${listening ? 'pointer-events-none' : ''} 
           />
         </div>
 
@@ -601,7 +624,7 @@ export default function VoiceControlledFormBorges() {
                 ? 'border-blue-500 ring-2 ring-blue-200'
                 : 'border-gray-300'
               } rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 ${isEditMode && !canEdit ? 'bg-gray-100' : ''
-              } ${listening ? 'pointer-events-none' : ''}`}
+              } `}  //${listening ? 'pointer-events-none' : ''} 
           />
         </div>
 

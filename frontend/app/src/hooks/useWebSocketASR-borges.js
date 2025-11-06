@@ -60,7 +60,67 @@ export function useWebSocketASRBorges({
       return ''; // Replace with empty string instead of space
     });
     
-    // 4. Clean up extra spaces and punctuation more thoroughly
+    // 4. Convert number words to digits
+    // First handle compound numbers (e.g., "twenty-five" → "25", "thirty-six" → "36")
+    const compoundNumbers = {
+      'twenty\\s*-?\\s*five': '25', 'twenty\\s*-?\\s*six': '26', 'twenty\\s*-?\\s*seven': '27',
+      'twenty\\s*-?\\s*eight': '28', 'twenty\\s*-?\\s*nine': '29',
+      'thirty\\s*-?\\s*one': '31', 'thirty\\s*-?\\s*two': '32', 'thirty\\s*-?\\s*three': '33',
+      'thirty\\s*-?\\s*four': '34', 'thirty\\s*-?\\s*five': '35', 'thirty\\s*-?\\s*six': '36',
+      'thirty\\s*-?\\s*seven': '37', 'thirty\\s*-?\\s*eight': '38', 'thirty\\s*-?\\s*nine': '39',
+      'forty\\s*-?\\s*one': '41', 'forty\\s*-?\\s*two': '42', 'forty\\s*-?\\s*three': '43',
+      'forty\\s*-?\\s*four': '44', 'forty\\s*-?\\s*five': '45', 'forty\\s*-?\\s*six': '46',
+      'forty\\s*-?\\s*seven': '47', 'forty\\s*-?\\s*eight': '48', 'forty\\s*-?\\s*nine': '49',
+      'fifty\\s*-?\\s*one': '51', 'fifty\\s*-?\\s*two': '52', 'fifty\\s*-?\\s*three': '53',
+      'fifty\\s*-?\\s*four': '54', 'fifty\\s*-?\\s*five': '55', 'fifty\\s*-?\\s*six': '56',
+      'fifty\\s*-?\\s*seven': '57', 'fifty\\s*-?\\s*eight': '58', 'fifty\\s*-?\\s*nine': '59',
+      'sixty\\s*-?\\s*one': '61', 'sixty\\s*-?\\s*two': '62', 'sixty\\s*-?\\s*three': '63',
+      'sixty\\s*-?\\s*four': '64', 'sixty\\s*-?\\s*five': '65', 'sixty\\s*-?\\s*six': '66',
+      'sixty\\s*-?\\s*seven': '67', 'sixty\\s*-?\\s*eight': '68', 'sixty\\s*-?\\s*nine': '69',
+      'seventy\\s*-?\\s*one': '71', 'seventy\\s*-?\\s*two': '72', 'seventy\\s*-?\\s*three': '73',
+      'seventy\\s*-?\\s*four': '74', 'seventy\\s*-?\\s*five': '75', 'seventy\\s*-?\\s*six': '76',
+      'seventy\\s*-?\\s*seven': '77', 'seventy\\s*-?\\s*eight': '78', 'seventy\\s*-?\\s*nine': '79',
+      'eighty\\s*-?\\s*one': '81', 'eighty\\s*-?\\s*two': '82', 'eighty\\s*-?\\s*three': '83',
+      'eighty\\s*-?\\s*four': '84', 'eighty\\s*-?\\s*five': '85', 'eighty\\s*-?\\s*six': '86',
+      'eighty\\s*-?\\s*seven': '87', 'eighty\\s*-?\\s*eight': '88', 'eighty\\s*-?\\s*nine': '89',
+      'ninety\\s*-?\\s*one': '91', 'ninety\\s*-?\\s*two': '92', 'ninety\\s*-?\\s*three': '93',
+      'ninety\\s*-?\\s*four': '94', 'ninety\\s*-?\\s*five': '95', 'ninety\\s*-?\\s*six': '96',
+      'ninety\\s*-?\\s*seven': '97', 'ninety\\s*-?\\s*eight': '98', 'ninety\\s*-?\\s*nine': '99'
+    };
+    
+    // Replace compound numbers first (before individual tens)
+    for (const [pattern, digit] of Object.entries(compoundNumbers)) {
+      const regex = new RegExp(`\\b${pattern}\\b`, 'gi');
+      cleanedText = cleanedText.replace(regex, digit);
+    }
+    
+    // Handle tens (twenty, thirty, etc.) - must come after compound numbers
+    const tens = {
+      'ten': '10', 'twenty': '20', 'thirty': '30', 'forty': '40', 'fifty': '50',
+      'sixty': '60', 'seventy': '70', 'eighty': '80', 'ninety': '90'
+    };
+    
+    // Replace tens (only as whole words, and not if already part of a compound)
+    for (const [word, digit] of Object.entries(tens)) {
+      // Match tens: at word boundary, optionally after whitespace, followed by punctuation, space, or end
+      // Pattern: \s?word[\.,\s] or word at end of string
+      const regex = new RegExp(`(\\s|^)${word}(?![\\s-]*(?:one|two|three|four|five|six|seven|eight|nine))([\\.,\\s]|$)`, 'gi');
+      cleanedText = cleanedText.replace(regex, (match, p1, p2) => (p1 || '') + digit + (p2 || ''));
+    }
+    
+    // Handle basic numbers 0-9
+    const numberWords = {
+      'zero': '0', 'one': '1', 'two': '2', 'three': '3', 'four': '4',
+      'five': '5', 'six': '6', 'seven': '7', 'eight': '8', 'nine': '9'
+    };
+    
+    // Replace number words with digits (case-insensitive, whole word only)
+    for (const [word, digit] of Object.entries(numberWords)) {
+      const regex = new RegExp(`\\b${word}\\b`, 'gi');
+      cleanedText = cleanedText.replace(regex, digit);
+    }
+    
+    // 5. Clean up extra spaces and punctuation more thoroughly
     cleanedText = cleanedText
       .replace(/\bunderscore\b/gi, '_')     // Handle special words
       .replace(/\bhashtag\b/gi, '#')
@@ -71,19 +131,19 @@ export function useWebSocketASRBorges({
     
     console.log(`📝 Cleaned text: "${cleanedText}"`);
     
-    // 5. 🔧 EXECUTE COMMANDS FIRST (so focus changes before field update)
+    // 6. 🔧 EXECUTE COMMANDS FIRST (so focus changes before field update)
     if (commands.length > 0 && onCommandsRef.current) {
       console.log(`🚀 Executing commands FIRST: ${commands.join(', ')}`);
       onCommandsRef.current(commands);
     }
 
-    // 6. 🔧 Check if clear command was executed - if so, DON'T update field
+    // 7. 🔧 Check if clear command was executed - if so, DON'T update field
     const hasClearCommand = commands.some(cmd => cmd === 'clear input' || cmd === 'clearinput');
     
     if (hasClearCommand) {
       console.log(`🧹 Clear command executed - skipping field update to keep field empty`);
     } else {
-      // 7. Update field with cleaned text (will use CURRENT field after focus change)
+      // 8. Update field with cleaned text (will use CURRENT field after focus change)
       // Wait a tiny bit for focus change to take effect
       setTimeout(() => {
         const finalFieldName = currentFieldRef.current; // Get field AFTER commands executed

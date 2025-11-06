@@ -13,4 +13,19 @@ export default defineConfig({
         host: true, // Listen on all addresses
         allowedHosts: ['asimov.athenarc.gr', 'borges.ilsp.gr', 'dialogue2.ilsp.gr', 'apps.ilsp.gr']
     },
+    define: {
+        'global': 'globalThis',
+    },
+    resolve: {
+        alias: {
+            buffer: 'buffer',
+        },
+    },
+    optimizeDeps: {
+        esbuildOptions: {
+            define: {
+                global: 'globalThis',
+            },
+        },
+    },
 });
