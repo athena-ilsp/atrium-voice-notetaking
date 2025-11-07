@@ -8,8 +8,8 @@ import {
   flexRender,
 } from '@tanstack/react-table';
 
-export default function DataTable({ data, columns, onRowClick }) {
-  const [sorting, setSorting] = useState([]);
+export default function DataTable({ data, columns, onRowClick, initialSorting = [] }) {
+  const [sorting, setSorting] = useState(initialSorting);
   const [globalFilter, setGlobalFilter] = useState('');
 
   const table = useReactTable({
@@ -29,6 +29,7 @@ export default function DataTable({ data, columns, onRowClick }) {
       pagination: {
         pageSize: 10,
       },
+      sorting: initialSorting,
     },
   });
 

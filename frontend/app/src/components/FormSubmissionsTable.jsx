@@ -215,7 +215,12 @@ const exportToCSV = () => {
                 <button className="w-full md:w-auto bg-blue-600 text-white md:text-sm text-xs md:py-3 py-1 rounded-lg shadow-lg" onClick={exportToCSV}>Export CSV</button>
               </div>
             </div>
-            <DataTable data={data} columns={columns} onRowClick={handleRowClick} />
+            <DataTable 
+              data={data} 
+              columns={columns} 
+              onRowClick={handleRowClick}
+              initialSorting={[{ id: 'created_at', desc: true }]}
+            />
           </>
       }
     </div>

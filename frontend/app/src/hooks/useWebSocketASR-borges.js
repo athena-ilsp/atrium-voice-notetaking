@@ -362,9 +362,14 @@ export function useWebSocketASRBorges({
         setAudioStream(null);
       }
 
-      // Close audio context
-      if (audioContext) {
-        audioContext.close();
+      // Close audio context (only if not already closed)
+      if (audioContext && audioContext.state !== 'closed') {
+        audioContext.close().catch(err => {
+          console.warn("Error closing AudioContext:", err);
+        });
+        setAudioContext(null);
+      } else if (audioContext) {
+        // Already closed, just clear the ref
         setAudioContext(null);
       }
 
@@ -397,15 +402,60 @@ export function useWebSocketASRBorges({
     setTranscript('');
   }, []);
 
+  // Cleanup on unmount - use refs to avoid stale closures
+  const audioContextRef = useRef(null);
+  const audioStreamRef = useRef(null);
+  const processorRef = useRef(null);
+  const mediaStreamSourceRef = useRef(null);
+  const websocketRef = useRef(null);
+  
+  // Keep refs in sync with state
+  useEffect(() => {
+    audioContextRef.current = audioContext;
+    audioStreamRef.current = audioStream;
+    processorRef.current = processor;
+    mediaStreamSourceRef.current = mediaStreamSource;
+    websocketRef.current = websocket;
+  }, [audioContext, audioStream, processor, mediaStreamSource, websocket]);
+
   // Cleanup on unmount
   useEffect(() => {
     return () => {
-      stopListening();
-      if (websocket) {
-        websocket.close();
+      // Clean up audio stream
+      if (audioStreamRef.current) {
+        audioStreamRef.current.getTracks().forEach((track) => track.stop());
+      }
+
+      // Close audio context (only if not already closed)
+      if (audioContextRef.current && audioContextRef.current.state !== 'closed') {
+        audioContextRef.current.close().catch(err => {
+          console.warn("Error closing AudioContext in cleanup:", err);
+        });
+      }
+
+      // Clean up ScriptProcessor
+      if (processorRef.current) {
+        try {
+          processorRef.current.disconnect();
+        } catch (err) {
+          console.warn("Error disconnecting processor:", err);
+        }
+      }
+
+      if (mediaStreamSourceRef.current) {
+        try {
+          mediaStreamSourceRef.current.disconnect();
+        } catch (err) {
+          console.warn("Error disconnecting mediaStreamSource:", err);
+        }
+      }
+
+      // Close WebSocket connection
+      if (websocketRef.current && websocketRef.current.readyState !== WebSocket.CLOSED) {
+        websocketRef.current.close();
       }
     };
-  }, []);
+  }, []); // Empty deps - only run on unmount
 
   return {
     transcript,
