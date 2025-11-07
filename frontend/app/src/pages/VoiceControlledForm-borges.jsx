@@ -382,6 +382,7 @@ export default function VoiceControlledFormBorges() {
           clearField();
           break;
         case 'submit form':
+        case 'submit input':
           handleSubmitCommand();
           break;
       }
@@ -742,7 +743,7 @@ export default function VoiceControlledFormBorges() {
               <li>"next input" - Move to the next input</li>
               <li>"previous input" - Move to the previous input</li>
               <li>"clear input" - Clear the current field</li>
-              <li>"submit form" - Submit the form</li>
+              <li>"submit form" or "submit input" - Submit the form</li>
             </ul>
           </div>
         </div>

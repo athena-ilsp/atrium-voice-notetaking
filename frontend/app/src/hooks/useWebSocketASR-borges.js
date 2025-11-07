@@ -99,7 +99,7 @@ export function useWebSocketASRBorges({
     const combinedText = currentValue + (currentValue ? ' ' : '') + newChunk;
     
     // 2. Command detection regex (case-insensitive, with optional punctuation)
-    const commandRegex = /\b(next input|previous input|clear input|clearinput|submit form)[.,!?]*\b/gi;
+    const commandRegex = /\b(next input|previous input|clear input|clearinput|submit form|submit input)[.,!?]*\b/gi;
     
     // 3. Extract commands and clean text
     const commands = [];
