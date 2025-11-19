@@ -3,6 +3,7 @@ import { Link, useNavigate, useLocation, useParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import NavLinkWithWarning from './NavLinkWithWarning';
 import LogoImg from '../assets/BrandmarkWhite.png';
+import  InfoButton  from './InfoButton.jsx';  // Import InfoButton component
 
 function Header() {
   const { logout, isAuthenticated } = useAuth();  // TODO: user
@@ -66,7 +67,12 @@ function Header() {
               Home
             </NavLinkWithWarning>
           </li> */}
-          
+          <li>
+            <InfoButton
+              title="How to use our app"
+              message="Here you can find information about the app"
+            />
+          </li>
           {isAuthenticated && (
             <li>
               <NavLinkWithWarning 

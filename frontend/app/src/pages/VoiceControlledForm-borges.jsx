@@ -33,6 +33,9 @@ export default function VoiceControlledFormBorges() {
   const [isLoading, setIsLoading] = useState(false);
   const [canEdit, setCanEdit] = useState(false);
   const [existingRecordingUrl, setExistingRecordingUrl] = useState(null);
+  const [errorMessage, setErrorMessage] = useState(null);
+
+
 
   const navigate = useNavigate();
   const { user, logout } = useAuth();
@@ -99,6 +102,7 @@ export default function VoiceControlledFormBorges() {
         try {
           const apiBase = import.meta.env.VITE_API_BASE_URL || 'http://localhost:9500';
           const data = await authenticatedFetchJson(`${apiBase}/context-sheets/${id}`, {}, logout);
+          
           console.log('Fetched form data:', data);
 
           // Use the can_edit flag from the API response
@@ -416,6 +420,7 @@ export default function VoiceControlledFormBorges() {
 
   // Handler for listening toggle
   const handleListeningToggle = async () => {
+    setErrorMessage(""); // clear previous errors
     if (listening) {
       setIsStopping(true);
       // Flush remaining text before stopping (will be handled by stopListening)
@@ -433,6 +438,7 @@ export default function VoiceControlledFormBorges() {
         setIsRecording(true);
         }
       } catch (error) {
+        setErrorMessage("Speech recognition is currently unavailable. Please try again later.");
         console.error("Failed to start Borges WebSocket ASR:", error);
       }
     }
@@ -495,7 +501,8 @@ export default function VoiceControlledFormBorges() {
 
   return (
     <div className="container mx-auto px-4 py-8 max-w-2xl">
-      <h2 className="text-3xl font-bold mb-6 text-center">
+      <h2 className="text-3xl font-bold mb-6 text-center">        
+
         {isEditMode ? 'Edit Context Sheet' : 'New Context Sheet'}
       </h2>
 
@@ -542,9 +549,33 @@ export default function VoiceControlledFormBorges() {
             >
               <Mic size={46} />
             </button>
+
+            {errorMessage && (
+              <div className="bg-red-500 rounded py-2 px-2 mb-2 text-white">
+                {errorMessage}
+              </div>
+            )}
+
           </div>
 
         </>
+      )}
+      {(!isEditMode || (isEditMode && canEdit)) && (
+        <div className="mt-6 p-4 bg-gray-100 rounded-lg">
+          <p className="font-medium">Current field: <span className="text-blue-600">{focusedField}</span></p>
+          <p className="font-medium">Cursor position: <span className="text-blue-600">{cursorPositions[focusedField]}</span></p>
+          <p className="mt-2"><strong>Transcript:</strong> <span className="italic">{transcript}</span></p>
+
+          <div className="mt-4 bg-yellow-50 p-3 rounded-md border border-yellow-200">
+            <p className="text-sm text-gray-700 font-medium">Voice Commands:</p>
+            <ul className="list-none pl-5 text-sm text-gray-600 mt-1">
+              <li>"next input" - Move to the next input</li>
+              <li>"previous input" - Move to the previous input</li>
+              <li>"clear input" - Clear the current field</li>
+              <li>"submit form" or "submit input" - Submit the form</li>
+            </ul>
+          </div>
+        </div>
       )}
 
       <form onSubmit={handleSubmit} className="bg-white shadow-md rounded-lg p-6 mb-6">
@@ -731,23 +762,7 @@ export default function VoiceControlledFormBorges() {
         </div>
       )}
 
-      {(!isEditMode || (isEditMode && canEdit)) && (
-        <div className="mt-6 p-4 bg-gray-100 rounded-lg">
-          <p className="font-medium">Current field: <span className="text-blue-600">{focusedField}</span></p>
-          <p className="font-medium">Cursor position: <span className="text-blue-600">{cursorPositions[focusedField]}</span></p>
-          <p className="mt-2"><strong>Transcript:</strong> <span className="italic">{transcript}</span></p>
-
-          <div className="mt-4 bg-yellow-50 p-3 rounded-md border border-yellow-200">
-            <p className="text-sm text-gray-700 font-medium">Voice Commands:</p>
-            <ul className="list-none pl-5 text-sm text-gray-600 mt-1">
-              <li>"next input" - Move to the next input</li>
-              <li>"previous input" - Move to the previous input</li>
-              <li>"clear input" - Clear the current field</li>
-              <li>"submit form" or "submit input" - Submit the form</li>
-            </ul>
-          </div>
-        </div>
-      )}
+      
     </div>
   );
 }
