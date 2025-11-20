@@ -43,11 +43,35 @@ const Termsofuse = () => {
 
             <h2 className="text-xl font-semibold text-gray-800 py-2">Use of Data</h2>
             <p>
-            Data collected through the ASR system are used exclusively for research and development in the context of the ATRIUM project. These data may be analyzed to improve ASR performance, assess field usability, and support scientific publications. No personally identifiable information will be published or disclosed without explicit user consent.
+            Data collected through the ASR system, including audio recordings and their corresponding transcriptions, are used exclusively for research and development in the context of the ATRIUM project. These data may be analyzed to improve ASR performance, assess field usability, and support scientific publications.
             </p>
             <p>
-            Where appropriate and with explicit consent, anonymized excerpts of transcriptions may be included in academic publications, conference presentations, public exhibitions, and other dissemination materials. Any shared datasets will be fully anonymized, free of personal data, and released under open science principles.
+            Anonymized audio/text pairs may be included in shared datasets for academic publications, conference presentations, public exhibitions, and other dissemination activities. Any datasets released will be fully anonymized, free of personally identifiable information, and will comply with open science principles. The datasets may be made available to the public, but only with explicit consent from users, and in accordance with the applicable data protection regulations.
             </p>
+
+            <h2 className="text-xl font-semibold text-gray-800 py-2">Consent for Dataset Release</h2>
+            <p>
+                Users may be asked for explicit consent to include their audio recordings and corresponding transcriptions in a publicly accessible dataset. This dataset will be anonymized to ensure that no personally identifiable information is included. Users will be informed about the nature of the dataset, how it will be shared, and its intended purpose before giving their consent.
+            </p>
+            <p>
+                If consent is granted, the data may be made available under open science principles, typically for research and academic purposes. Users can withdraw their consent at any time by contacting the ATRIUM project team.
+            </p>
+
+            <h2 className="text-xl font-semibold text-gray-800 py-2">Licensing and Dataset Access</h2>
+            <p>
+                Any publicly released dataset containing audio recordings and transcriptions will be shared under an open-access license. This allows researchers and other authorized users to access, use, and analyze the data for academic and non-commercial purposes. The dataset will be provided with clear usage guidelines to ensure compliance with ethical research practices.
+            </p>
+
+            <h2 className="text-xl font-semibold text-gray-800 py-2">Third-Party Access to Data</h2>
+            <p>
+                Data may be shared with external collaborators or research partners for academic purposes, but only after appropriate anonymization and under strict data protection measures. Third-party access will be governed by agreements that ensure the data is used solely for research purposes and in compliance with privacy and ethical standards.
+            </p>
+
+            <h2 className="text-xl font-semibold text-gray-800 py-2">User Rights Regarding Data Release</h2>
+            <p>
+                Users have the right to request the removal of their data from any future releases of public datasets. If users do not wish for their audio/text pairs to be included in public datasets, they can exercise their right to opt-out by contacting the ATRIUM project team.
+            </p>
+
 
             <h2 className="text-xl font-semibold text-gray-800 py-2">User Rights</h2>
             <p>
