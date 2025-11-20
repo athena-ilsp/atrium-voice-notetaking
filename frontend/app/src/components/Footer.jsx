@@ -19,6 +19,7 @@ const Footer = () => {
             <p className="font-semibold text-sm mb-2"><Link to="/terms">Terms of Use</Link></p>  
           </div>
         </div>
+        <div>For any issues contact atrium@athenarc.gr</div>
       </footer>
   );
 };
