@@ -561,10 +561,10 @@ export default function VoiceControlledFormBorges() {
         </>
       )}
       {(!isEditMode || (isEditMode && canEdit)) && (
-        <div className="mt-6 p-4 bg-gray-100 rounded-lg">
-          <p className="font-medium">Current field: <span className="text-blue-600">{focusedField}</span></p>
-          <p className="font-medium">Cursor position: <span className="text-blue-600">{cursorPositions[focusedField]}</span></p>
-          <p className="mt-2"><strong>Transcript:</strong> <span className="italic">{transcript}</span></p>
+        <div className="mt-6 py-2 rounded-lg">
+          <p className="font-medium hidden">Current field: <span className="text-blue-600">{focusedField}</span></p>
+          <p className="font-medium hidden">Cursor position: <span className="text-blue-600">{cursorPositions[focusedField]}</span></p>
+          <p className="mt-2 hidden"><strong>Transcript:</strong> <span className="italic">{transcript}</span></p>
 
           <div className="mt-4 bg-yellow-50 p-3 rounded-md border border-yellow-200">
             <p className="text-sm text-gray-700 font-medium">Voice Commands:</p>
