@@ -54,6 +54,7 @@ const NUMBER_CONVERSION_PATTERNS = (() => {
 export function useWebSocketASRBorges({ 
   currentField = 'title',
   currentFieldValue = '',
+  currentCursorPosition = 0,
   onFieldUpdate,
   onCommands,
 }) {
@@ -69,6 +70,7 @@ export function useWebSocketASRBorges({
   // 🔧 Use refs to avoid stale closure issues
   const currentFieldRef = useRef(currentField);
   const currentFieldValueRef = useRef(currentFieldValue);
+  const currentCursorPositionRef = useRef(currentCursorPosition);
   const onFieldUpdateRef = useRef(onFieldUpdate);
   const onCommandsRef = useRef(onCommands);
 
@@ -76,9 +78,10 @@ export function useWebSocketASRBorges({
   useEffect(() => {
     currentFieldRef.current = currentField;
     currentFieldValueRef.current = currentFieldValue;
+    currentCursorPositionRef.current = currentCursorPosition;
     onFieldUpdateRef.current = onFieldUpdate;
     onCommandsRef.current = onCommands;
-  }, [currentField, currentFieldValue, onFieldUpdate, onCommands]);
+  }, [currentField, currentFieldValue, currentCursorPosition, onFieldUpdate, onCommands]);
 
   // Process incremental transcription chunks
   const processIncrementalTranscription = useCallback((newChunk) => {
@@ -92,11 +95,19 @@ export function useWebSocketASRBorges({
     // 🔧 Get CURRENT values from refs (not stale closure)
     const currentFieldName = currentFieldRef.current;
     const currentValue = currentFieldValueRef.current;
+    const cursorPos = currentCursorPositionRef.current;
 
-    console.log(`📍 Processing for field: ${currentFieldName}, current value: "${currentValue}"`);
+    console.log(`📍 Processing for field: ${currentFieldName}, current value: "${currentValue}", cursor position: ${cursorPos}`);
 
-    // 1. Concatenate existing field value + new chunk
-    const combinedText = currentValue + (currentValue ? ' ' : '') + newChunk;
+    // 1. Insert new chunk at cursor position instead of appending to end
+    const beforeCursor = currentValue.substring(0, cursorPos);
+    const afterCursor = currentValue.substring(cursorPos);
+    // Add space before new chunk if there's text before cursor and it doesn't already end with space
+    const spaceBefore = (beforeCursor && !beforeCursor.endsWith(' ') && !beforeCursor.endsWith('\n')) ? ' ' : '';
+    const insertedText = spaceBefore + newChunk;
+    const combinedText = beforeCursor + insertedText + afterCursor;
+    // Calculate new cursor position after insertion (before cleaning)
+    const newCursorPosBeforeCleaning = cursorPos + insertedText.length;
     
     // 2. Command detection regex (case-insensitive, with optional punctuation)
     const commandRegex = /\b(next input|previous input|clear input|clearinput|submit form|submit input)[.,!?]*\b/gi;
@@ -161,14 +172,22 @@ export function useWebSocketASRBorges({
     if (hasClearCommand) {
       console.log(`🧹 Clear command executed - skipping field update to keep field empty`);
     } else {
-      // 8. Update field with cleaned text (will use CURRENT field after focus change)
+      // 8. Calculate new cursor position after cleaning
+      // The cleaning might have changed the text length, so we need to adjust
+      // We'll approximate by keeping the relative position, but a more accurate approach
+      // would be to track the inserted text through the cleaning process
+      const lengthDiff = cleanedText.length - combinedText.length;
+      const newCursorPos = Math.max(0, Math.min(cleanedText.length, newCursorPosBeforeCleaning + lengthDiff));
+      
+      // Update field with cleaned text (will use CURRENT field after focus change)
       // Wait a tiny bit for focus change to take effect
       setTimeout(() => {
         const finalFieldName = currentFieldRef.current; // Get field AFTER commands executed
-        console.log(`📝 Updating field: ${finalFieldName} = "${cleanedText}"`);
+        console.log(`📝 Updating field: ${finalFieldName} = "${cleanedText}" at cursor position ${newCursorPos}`);
         
         if (onFieldUpdateRef.current) {
-          onFieldUpdateRef.current(finalFieldName, cleanedText);
+          // Pass the cleaned text and new cursor position
+          onFieldUpdateRef.current(finalFieldName, cleanedText, newCursorPos);
         }
       }, 0); // setTimeout 0 ensures commands execute first
     }

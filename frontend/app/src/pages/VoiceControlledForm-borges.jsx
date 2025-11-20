@@ -317,9 +317,11 @@ export default function VoiceControlledFormBorges() {
     setCursorPositions((prev) => ({ ...prev, [field]: cursorPos }));
   }, []);
 
-  // 🎯 Simple field update from ASR - no more complex form state rebuilding!
-  const handleFieldUpdate = useCallback((fieldName, newValue) => {
-    console.log(`📝 Borges ASR updating ${fieldName}: "${newValue}"`);
+  // 🎯 Simple field update from ASR - insert at cursor position instead of appending
+  const handleFieldUpdate = useCallback((fieldName, newValue, newCursorPosition) => {
+    console.log(`📝 Borges ASR updating ${fieldName}: "${newValue}" at cursor position ${newCursorPosition}`);
+    
+    // The newValue from the hook already includes the insertion and cleaning, so we can use it directly
     setFormData((prev) => ({ ...prev, [fieldName]: newValue }));
 
     // Update form modification status
@@ -331,25 +333,45 @@ export default function VoiceControlledFormBorges() {
 
     setFormModified(hasChanged);
 
-    // Scroll to show the latest text and position cursor at the end
+    // Position cursor after inserted text and keep it visible (don't scroll to end)
     setTimeout(() => {
       const fieldElement = fieldRefs[fieldName]?.current;
       if (fieldElement) {
-        const textLength = newValue.length;
+        // Ensure cursor position is within bounds
+        const safeCursorPos = Math.max(0, Math.min(newValue.length, newCursorPosition));
         
-        // For textareas, scroll to bottom to show latest text
+        // Set cursor position after the inserted text
+        fieldElement.setSelectionRange(safeCursorPos, safeCursorPos);
+        setCursorPositions((prev) => ({ ...prev, [fieldName]: safeCursorPos }));
+        
+        // Keep cursor visible - scroll to show cursor position, not the end
         if (fieldElement.tagName === 'TEXTAREA') {
-          fieldElement.scrollTop = fieldElement.scrollHeight;
+          // For textareas, calculate scroll position to show cursor
+          // Use a simple approach: scroll to show the line containing the cursor
+          const textBeforeCursor = newValue.substring(0, safeCursorPos);
+          const linesBeforeCursor = (textBeforeCursor.match(/\n/g) || []).length;
+          const lineHeight = parseInt(window.getComputedStyle(fieldElement).lineHeight) || 20;
+          // Scroll to center the cursor line in the viewport
+          const scrollTop = Math.max(0, (linesBeforeCursor * lineHeight) - (fieldElement.clientHeight / 2));
+          fieldElement.scrollTop = scrollTop;
         }
         
-        // For inputs, scroll horizontally to show the end
+        // For inputs, scroll horizontally to show cursor
         if (fieldElement.tagName === 'INPUT') {
-          fieldElement.scrollLeft = fieldElement.scrollWidth;
+          // Create a temporary span to measure character width more accurately
+          const tempSpan = document.createElement('span');
+          tempSpan.style.visibility = 'hidden';
+          tempSpan.style.position = 'absolute';
+          tempSpan.style.font = window.getComputedStyle(fieldElement).font;
+          tempSpan.textContent = newValue.substring(0, safeCursorPos);
+          document.body.appendChild(tempSpan);
+          const cursorX = tempSpan.offsetWidth;
+          document.body.removeChild(tempSpan);
+          
+          // Scroll to center the cursor in the viewport
+          const scrollLeft = Math.max(0, cursorX - (fieldElement.clientWidth / 2));
+          fieldElement.scrollLeft = scrollLeft;
         }
-        
-        // Set cursor position to the end
-        fieldElement.setSelectionRange(textLength, textLength);
-        setCursorPositions((prev) => ({ ...prev, [fieldName]: textLength }));
       }
     }, 0);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -402,6 +424,7 @@ export default function VoiceControlledFormBorges() {
   } = useWebSocketASRBorges({ 
     currentField: focusedField,
     currentFieldValue: formData[focusedField] || '',
+    currentCursorPosition: cursorPositions[focusedField] || 0,
     onFieldUpdate: handleFieldUpdate,
     onCommands: executeDetectedCommands,
   });
