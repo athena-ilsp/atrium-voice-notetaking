@@ -69,8 +69,7 @@ function Header() {
           </li> */}
           <li>
             <InfoButton
-              title="How to use our app"
-              message="Here you can find information about the app"
+              title="User Manual for Atrium Voice Notetaking App"              
             />
           </li>
           {isAuthenticated && (

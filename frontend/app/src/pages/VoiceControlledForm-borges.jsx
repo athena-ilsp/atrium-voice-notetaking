@@ -17,6 +17,7 @@ import { authenticatedFetch, authenticatedFetchJson } from '../utils/api';
 import ExportCsvButton from '../hooks/ExportCsvButton';
 import { logAudioSupportInfo } from '../utils/audioSupport';
 
+
 export default function VoiceControlledFormBorges() {
   const [formData, setFormData] = useState({ title: '', description: '', interpretation: '' });
   const [initialFormData, setInitialFormData] = useState({ title: '', description: '', interpretation: '' });
@@ -34,12 +35,41 @@ export default function VoiceControlledFormBorges() {
   const [canEdit, setCanEdit] = useState(false);
   const [existingRecordingUrl, setExistingRecordingUrl] = useState(null);
   const [errorMessage, setErrorMessage] = useState(null);
+  const [micStatus, setMicStatus] = useState(null);
 
 
 
   const navigate = useNavigate();
   const { user, logout } = useAuth();
   const { id } = useParams(); // Get the form ID from URL parameters
+
+
+  const checkMicPermission = async () => {
+    if (navigator.permissions) {
+      try {
+        const incomingStatus = await navigator.permissions.query({
+          name: "microphone",
+        });
+        return incomingStatus.state; // "granted" | "denied" | "prompt"
+      } catch (e) {
+        console.error(e);
+      }
+    }
+    return null; // fallback: permissions API not supported
+  };
+
+  const requestMicAccess = async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      // stop stream immediately to avoid locking the mic
+      stream.getTracks().forEach((t) => t.stop());
+      return "granted";
+    } catch (err) {
+        if (err.name === "NotAllowedError") return "denied";
+          return "error";
+        }
+    };
+
 
   // Reset form to empty state
   const resetFormToNew = useCallback(() => {
@@ -415,7 +445,9 @@ export default function VoiceControlledFormBorges() {
     }
   }, [moveFocus, clearField, handleSubmitCommand]);
 
-  const { 
+  const{
+    warningBg, 
+    warning,
     transcript, 
     listening, 
     startListening: startWebSocketListening, 
@@ -444,6 +476,30 @@ export default function VoiceControlledFormBorges() {
   // Handler for listening toggle
   const handleListeningToggle = async () => {
     setErrorMessage(""); // clear previous errors
+
+    let permission = await checkMicPermission();
+
+    if (permission === "granted") {
+      setMicStatus("Mic granted");
+      //return callASR_API();
+    }
+
+    if (permission === "denied") {
+      setMicStatus("Mic denied");
+      return setErrorMessage("Microphone access is blocked. Enable it in browser settings.");
+    }
+
+    // permission === "prompt" OR permissions API not supported
+    const result = await requestMicAccess();
+
+    if (result === "granted") {
+      setMicStatus("Mic granted after prompt");
+      //return callASR_API();
+    } else {
+      setMicStatus("Mic denied");
+      return setErrorMessage("Microphone permission denied.");
+    }
+
     if (listening) {
       setIsStopping(true);
       // Flush remaining text before stopping (will be handled by stopListening)
@@ -575,9 +631,15 @@ export default function VoiceControlledFormBorges() {
 
             {errorMessage && (
               <div className="bg-red-500 rounded py-2 px-2 mb-2 text-white">
-                {errorMessage}
+                {errorMessage}{micStatus}
               </div>
             )}
+            {warning && (
+                 <div className={`bg-red-${warningBg?100:500} rounded py-2 px-2 mb-2 text-${warningBg?'black':'white'}`}>
+                {warning}
+              </div>
+              )
+            }
 
           </div>
 
