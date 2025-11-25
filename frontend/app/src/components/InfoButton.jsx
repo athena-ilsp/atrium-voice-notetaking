@@ -41,14 +41,14 @@ export default function InfoButton({ title = "Information" }) {
                <div className="drop-shadow-lg">
                 <img className="mx-auto mb-2 " src={Info2}/>
               </div>
-              <p className="text-gray-600 mb-2">Please speak clearly and steadily into your device’s microphone. When finished, tap microphone icon again. When a specific input field is focused and you begin speaking, its transcription will appear - subject to a slight delay due to the real-time transcription process.</p>
+              <p className="text-gray-600 mb-2">Please speak clearly and steadily into your device’s microphone. When finished, tap <b>microphone icon</b> again. When a specific input field is focused and you begin speaking, its transcription will appear - subject to a slight delay due to the real-time transcription process.</p>
               <p className="text-gray-600 mb-2">You can also type in the input field at any time to make corrections, whether during the process or after the transcription.</p>
               <p className="text-gray-600 mb-2">If you wish to fill in the form without using the keyboard (hands-free), you can use the following voice commands:</p>
               <ul className="list-disc text-gray-600" style={{marginLeft:"40px"}}>
-                <li>"next input" - Move to the next input field</li>
-                <li>"previous input " - Move to the previous input field</li>
-                <li>"clear input" - Clear the current input field</li>
-                <li>"submit form" - Submit the form</li>
+                <li><b>"next input"</b> - Move to the next input field</li>
+                <li><b>"previous input"</b> - Move to the previous input field</li>
+                <li><b>"clear input"</b> - Clear the current input field</li>
+                <li><b>"submit form"</b> - Submit the form</li>
               </ul>
             <p className="text-gray-600 mb-2">Please note that while these voice commands can be helpful, they may not always be 100% reliable.</p>
             <p className="text-gray-600 mb-2">Once the form is submitted, both the form and the audio file will be saved automatically. You will then be redirected to the Results screen, and a confirmation message will appear, indicating the successful submission.</p>
