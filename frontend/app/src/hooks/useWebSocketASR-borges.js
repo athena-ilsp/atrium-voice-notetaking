@@ -66,6 +66,8 @@ export function useWebSocketASRBorges({
   const [audioStream, setAudioStream] = useState(null);
   const [processor, setProcessor] = useState(null);
   const heartbeatRef = useRef(null);
+  const [warning,setWarning]=useState(null);
+  const [warningBg,setWarningBg]=useState(null);
 
   // 🔧 Use refs to avoid stale closure issues
   const currentFieldRef = useRef(currentField);
@@ -291,6 +293,7 @@ export function useWebSocketASRBorges({
           };
         });
       }
+      
 
       // Get microphone access
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -334,6 +337,8 @@ export function useWebSocketASRBorges({
           console.log(`🎤 Audio levels - RMS: ${rms.toFixed(4)}, Peak: ${max.toFixed(4)}, Min: ${min.toFixed(4)}`);
           
           if (rms < 0.001) {
+            setWarning('⚠️ Very low audio level - mic might be muted or too quiet!');
+            setWarningBg('100');
             console.warn("⚠️ Very low audio level - mic might be muted or too quiet!");
           }
         }
@@ -477,6 +482,8 @@ export function useWebSocketASRBorges({
   }, []); // Empty deps - only run on unmount
 
   return {
+    warningBg,
+    warning,
     transcript,
     listening: isListening,
     resetTranscript,
