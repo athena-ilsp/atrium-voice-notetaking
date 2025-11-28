@@ -4,7 +4,7 @@ import { useNavigate, Link } from 'react-router-dom';
 function RegisterPage() {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
-  const [fullName, setFullName] = useState('');
+  //const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
@@ -28,7 +28,7 @@ function RegisterPage() {
         body: JSON.stringify({
           username,
           password,
-          full_name: fullName,
+          full_name: '',
           email,
         }),
       });
@@ -98,7 +98,7 @@ function RegisterPage() {
             />
           </div>
           
-          <div className="mb-4">
+          {/*<div className="mb-4">
             <label htmlFor="fullName" className="block text-gray-700 text-sm font-bold mb-2">
               Full Name*
             </label>
@@ -110,7 +110,7 @@ function RegisterPage() {
               className="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline"
               required
             />
-          </div>
+          </div>*/}
           
           <div className="mb-6">
             <label htmlFor="email" className="block text-gray-700 text-sm font-bold mb-2">

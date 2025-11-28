@@ -149,8 +149,8 @@ const exportToCSV = () => {
           return (
             <div className="relative group inline-flex">
               <span className={`${canEdit ? 'bg-purple-100 text-purple-800' : 'bg-gray-100 text-gray-600'} text-xs font-medium px-2.5 py-0.5 rounded-full flex items-center`}>
-                <Volume2 className="h-3 w-3 mr-1" /> 
-                {canEdit ? 'Playable' : 'Restricted'}
+                {/*<Volume2 className="h-3 w-3 mr-1" /> */}
+                {canEdit ? 'Exists' : 'Restricted'}
               </span>
               <div className="invisible group-hover:visible absolute z-10 w-48 p-2 mt-1 text-xs bg-black text-white rounded shadow-lg">
                 {canEdit 
