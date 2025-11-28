@@ -599,12 +599,7 @@ export default function VoiceControlledFormBorges() {
         </div>
       )}
 
-      {submitted && (
-        <div className="mb-6 bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded relative" role="alert">
-          <strong className="font-bold">Success!</strong>
-          <span className="block sm:inline"> Your form has been {isEditMode ? 'updated' : 'submitted'} successfully.</span>
-        </div>
-      )}
+     
 
       {submitError && (
         <div className="mb-4 bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded relative" role="alert">
@@ -745,15 +740,29 @@ export default function VoiceControlledFormBorges() {
           />
         </div>
 
-        <button
-          type="submit"
-          disabled={isEditMode && !canEdit} // Disable if in view-only mode
-          className={`bg-blue-500 text-white px-4 py-2 rounded-md hover:bg-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-500 mr-2 ${isEditMode && !canEdit ? 'opacity-50 cursor-not-allowed' : ''
-            }`}
-        >
-          {isEditMode ? 'Update' : 'Submit'}
-        </button>
+            <button
+                type="button"
+                onClick={() => navigate('/')}
+                className="bg-gray-500 text-white px-4 py-2 rounded-md hover:bg-gray-600 focus:outline-none focus:ring-2 focus:ring-gray-500 mr-2"
+              >
+                Cancel
+            </button>
 
+            <button
+                type="submit"
+                disabled={isEditMode && !canEdit} // Disable if in view-only mode
+                className={`bg-blue-500 text-white px-4 py-2 rounded-md hover:bg-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-500 mr-2 ${isEditMode && !canEdit ? 'opacity-50 cursor-not-allowed' : ''
+                  }`}
+              >
+                {isEditMode ? 'Update' : 'Submit'}
+            </button>
+       
+        {submitted && (
+          <div className="mb-6 bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded relative" role="alert">
+            <strong className="font-bold">Success!</strong>
+            <span className="block sm:inline"> Your form has been {isEditMode ? 'updated' : 'submitted'} successfully.</span>
+          </div>
+        )}
         {isEditMode && (
           <>
             <button

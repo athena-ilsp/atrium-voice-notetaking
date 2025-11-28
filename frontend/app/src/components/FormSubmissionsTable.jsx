@@ -131,37 +131,37 @@ const exportToCSV = () => {
         cell: (info) => new Date(info.getValue()).toLocaleString(),
         size: 180,
       },
-      {
-        accessorKey: 'recording_filename',
-        header: 'Recording',
-        cell: (info) => {
-          const hasRecording = !!info.getValue();
-          const canEdit = info.row.original.can_edit;
+      // {
+      //   accessorKey: 'recording_filename',
+      //   header: 'Recording',
+      //   cell: (info) => {
+      //     const hasRecording = !!info.getValue();
+      //     const canEdit = info.row.original.can_edit;
           
-          if (!hasRecording) {
-            return (
-              <span className="text-gray-400 text-xs px-2.5 py-0.5 flex items-center">
-                None
-              </span>
-            );
-          }
+      //     if (!hasRecording) {
+      //       return (
+      //         <span className="text-gray-400 text-xs px-2.5 py-0.5 flex items-center">
+      //           None
+      //         </span>
+      //       );
+      //     }
           
-          return (
-            <div className="relative group inline-flex">
-              <span className={`${canEdit ? 'bg-purple-100 text-purple-800' : 'bg-gray-100 text-gray-600'} text-xs font-medium px-2.5 py-0.5 rounded-full flex items-center`}>
-                {/*<Volume2 className="h-3 w-3 mr-1" /> */}
-                {canEdit ? 'Exists' : 'Restricted'}
-              </span>
-              <div className="invisible group-hover:visible absolute z-10 w-48 p-2 mt-1 text-xs bg-black text-white rounded shadow-lg">
-                {canEdit 
-                  ? 'You can play this recording since you created it'
-                  : 'Only the creator can play this recording'}
-              </div>
-            </div>
-          );
-        },
-        size: 110,
-      },
+      //     return (
+      //       <div className="relative group inline-flex">
+      //         <span className={`${canEdit ? 'bg-purple-100 text-purple-800' : 'bg-gray-100 text-gray-600'} text-xs font-medium px-2.5 py-0.5 rounded-full flex items-center`}>
+      //           {<Volume2 className="h-3 w-3 mr-1" /> }
+      //           {canEdit ? 'Playable' : 'Restricted'}
+      //         </span>
+      //         <div className="invisible group-hover:visible absolute z-10 w-48 p-2 mt-1 text-xs bg-black text-white rounded shadow-lg">
+      //           {canEdit 
+      //             ? 'You can play this recording since you created it'
+      //             : 'Only the creator can play this recording'}
+      //         </div>
+      //       </div>
+      //     );
+      //   },
+      //   size: 110,
+      // },
       {
         accessorKey: 'can_edit',
         header: 'Access',
