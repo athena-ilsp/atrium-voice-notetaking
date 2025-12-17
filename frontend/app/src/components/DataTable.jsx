@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useEffect } from 'react';
 import {
   useReactTable,
   getCoreRowModel,
@@ -7,10 +7,29 @@ import {
   getFilteredRowModel,
   flexRender,
 } from '@tanstack/react-table';
+import { useIsMobile } from "../hooks/useIsMobile.js";
 
 export default function DataTable({ data, columns, onRowClick, initialSorting = [] }) {
   const [sorting, setSorting] = useState(initialSorting);
   const [globalFilter, setGlobalFilter] = useState('');
+  //code for hiding columns on mobile
+  const isMobile = useIsMobile();
+  const [columnVisibility, setColumnVisibility] = useState({});
+
+  useEffect(() => {
+    console.log("isMobile:", isMobile);
+    const visibility = {};
+
+    columns.forEach((col) => {
+      if (col.id && col.meta?.hideOnMobile) {
+        visibility[col.id] = !isMobile;
+      }
+    });
+
+    setColumnVisibility(visibility);
+  }, [isMobile]);
+
+  //end of mobile hiding columns
 
   const table = useReactTable({
     data,
@@ -18,7 +37,9 @@ export default function DataTable({ data, columns, onRowClick, initialSorting = 
     state: {
       sorting,
       globalFilter,
+      columnVisibility
     },
+    onColumnVisibilityChange: setColumnVisibility,
     onSortingChange: setSorting,
     onGlobalFilterChange: setGlobalFilter,
     getCoreRowModel: getCoreRowModel(),
@@ -44,6 +65,7 @@ export default function DataTable({ data, columns, onRowClick, initialSorting = 
           placeholder="Search all columns..."
           className="px-3 py-2 border border-gray-300 rounded-md w-full max-w-xs focus:outline-none focus:ring-2 focus:ring-blue-500"
         />
+        <div className="text-end text-xs py-2">By default, the columns are sorted by creation date.</div>
       </div>
 
       {/* Table */}
@@ -111,11 +133,24 @@ export default function DataTable({ data, columns, onRowClick, initialSorting = 
                   }}
                 >
                   {row.getVisibleCells().map((cell) => (
-                    <td key={cell.id} className="px-6 py-4" data-label={cell.column.columnDef.header}>
+                    <td key={cell.id} 
+                      className="px-6 py-4" 
+                      data-label={cell.column.columnDef.header}
+                      onClick={(e) => {
+                        // Handle checkbox column ONLY
+                        if (cell.column.id === "select") {
+                          console.log(cell.column.id);
+                          e.stopPropagation();
+                          //handleRowSelect(row.original.id);
+                        }                        
+                      }}
+                       
+                      >
                       {flexRender(
                         cell.column.columnDef.cell,
                         cell.getContext()
                       )}
+                      
                     </td>
                   ))}
                 </tr>

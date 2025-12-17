@@ -77,8 +77,9 @@ function Header() {
               <NavLinkWithWarning 
                 to="/voice-form" 
                 className={({ isActive }) => 
-                  `px-4 py-2 mx-2 rounded-md transition-colors bg-black text-white hover:bg-gray-800 ${
-                    isActive ? 'bg-gray-900 font-medium' : ''
+                  `px-4 py-2 mx-2 rounded-md transition-colors 
+                  bg-black text-white hover:bg-gray-800 ${
+                    isActive ? 'bg-gray-900' : ''
                   }`
                 }
                 onClick={handleNewSheetClick}
@@ -116,7 +117,7 @@ function Header() {
               <NavLinkWithWarning
                 to="/login"
                 className={({ isActive }) => 
-                  `px-4 py-2 bg-green-500 hover:bg-green-600 rounded-md transition-colors ${
+                  `px-4 py-2 bg-green-500 hover:bg-green-600 rounded-md transition-colors text-white ${
                     isActive ? 'bg-green-600' : ''
                   }`
                 }

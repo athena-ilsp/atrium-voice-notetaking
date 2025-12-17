@@ -253,6 +253,11 @@ export default function VoiceControlledFormBorges() {
     try {
       let body;
       body = new FormData();
+     if(formData.title==null || formData.title.length==0){
+        setErrorMessage("Please fill in the context number");
+        return;
+
+     }
       body.append('title', formData.title);
       body.append('description', formData.description);
       body.append('interpretation', formData.interpretation);
@@ -263,6 +268,12 @@ export default function VoiceControlledFormBorges() {
       let audioBlob = null;
       // Stop recording if it's still active 
       if (isRecording) {
+
+        const confirmed = window.confirm(
+          "Do you want to stop recording?"
+        );
+        if (!confirmed) return;
+
         audioBlob = await stopRecording();
         setIsRecording(false);
         if (!audioBlob) {
@@ -473,6 +484,8 @@ export default function VoiceControlledFormBorges() {
     }
   }, [submitted, resetTranscript]);
 
+ 
+
   // Handler for listening toggle
   const handleListeningToggle = async () => {
     setErrorMessage(""); // clear previous errors
@@ -584,6 +597,12 @@ export default function VoiceControlledFormBorges() {
 
         {isEditMode ? 'Edit Context Sheet' : 'New Context Sheet'}
       </h2>
+      
+      {errorMessage && (
+        <div className="bg-red-500 rounded py-2 px-2 mb-2 text-white">
+          {errorMessage}{micStatus}
+        </div>
+      )}
 
       {isLoading && (
         <div className="flex items-center justify-center p-8">
@@ -624,11 +643,7 @@ export default function VoiceControlledFormBorges() {
               <Mic size={46} />
             </button>
 
-            {errorMessage && (
-              <div className="bg-red-500 rounded py-2 px-2 mb-2 text-white">
-                {errorMessage}{micStatus}
-              </div>
-            )}
+           
             {warning && (
                  <div className={`bg-red-${warningBg?100:500} rounded py-2 px-2 mb-2 text-${warningBg?'black':'white'}`}>
                 {warning}
