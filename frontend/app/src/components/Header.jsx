@@ -5,7 +5,7 @@ import NavLinkWithWarning from './NavLinkWithWarning';
 import LogoImg from '../assets/BrandmarkWhite.png';
 import  InfoButton  from './InfoButton.jsx';  // Import InfoButton component
 
-function Header() {
+function Header({ isInfoOpen, setIsInfoOpen }) {
   const { logout, isAuthenticated } = useAuth();  // TODO: user
   const navigate = useNavigate();
   const location = useLocation();
@@ -69,7 +69,7 @@ function Header() {
           </li> */}
           <li>
             <InfoButton
-              title="User Manual for Atrium Voice Notetaking App"              
+              title="User Manual for Atrium Voice Notetaking App"   isOpen={isInfoOpen}   setIsOpen={setIsInfoOpen}              
             />
           </li>
           {isAuthenticated && (

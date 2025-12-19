@@ -1,18 +1,18 @@
-import { useState } from "react";
+
 import { Info } from "lucide-react";
 import Info1 from '../assets/Info1.png';
 import Info2 from '../assets/Info2.png';
 import Info3 from '../assets/Info3.png';
 import {CircleDot} from "lucide-react";
 
-export default function InfoButton({ title = "Information" }) {
-  const [open, setOpen] = useState(false);
+export default function InfoButton({ title = "Information" ,isOpen, setIsOpen }) {
+  //const [isOpen, setIsOpen] = useState(false);
 
   return (
     <>
       {/* The icon button */}
       <button 
-        onClick={() => setOpen(true)} 
+        onClick={() => setIsOpen(true)} 
         className="info-btn"
         aria-label="More information"
       >
@@ -20,9 +20,9 @@ export default function InfoButton({ title = "Information" }) {
       </button>
 
       {/* Modal */}
-      {open && (
+      {isOpen && (
         <div className="fixed inset-0 z-[10000] flex items-center bg-black/50 justify-center backdrop-blur-sm" 
-          onClick={() => setOpen(false)}>
+          onClick={() => setIsOpen(false)}>
           <div className="scroll-y-overflow bg-white  rounded-lg shadow-2xl 
                           max-w-3xl w-full mx-4 max-h-[90vh] 
                           overflow-hidden flex flex-col" 
@@ -31,8 +31,8 @@ export default function InfoButton({ title = "Information" }) {
                    <h2 className="text-2xl font-bold text-gray-900 mt-4">{title}</h2>
                 </div>
               <div class="p-6 overflow-y-auto text-start m-4">                
-                  <p className="flex text-gray-600 mb-2 "><CircleDot className="mr-2"/> In this manual, <span className="font-bold mx-2">“select”</span> refers to <span className="font-bold mx-2 "> clicking </span> on desktop or <span className="font-bold mx-2">tapping</span> on mobile.</p>                
-                  <p className="text-gray-600 mb-2">Once you're logged in, you’ll be directed to the Results screen, where you will see a list of all existing context sheets you have recorded, displayed in a table format.</p>
+                  <div className="text-gray-600 mb-2 bg-orange-100 p-2 rounded">In this manual, <b>“select”</b> refers to <b>clicking</b> on desktop or <b>tapping</b> on mobile.</div>                
+                  <div className="text-gray-600 mb-2">Once you're logged in, you’ll be directed to the Results screen, where you will see a list of all existing context sheets you have recorded, displayed in a table format.</div>
                 
                  <div className="drop-shadow-lg">
                   <img className="mx-auto mb-2 " src={Info1}/>
@@ -62,7 +62,7 @@ export default function InfoButton({ title = "Information" }) {
 
             <p className="text-gray-600 mb-2">If you're in a context sheet form and need to go to the Results screen, select the app’s logo icon.</p>
               <div className="flex justify-end">
-                <button className="close-btn " onClick={() => setOpen(false)}>
+                <button className="close-btn " onClick={() => setIsOpen(false)}>
                   Close
                 </button>
               </div>

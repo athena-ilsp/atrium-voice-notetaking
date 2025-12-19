@@ -16,7 +16,7 @@ import { Switch } from '@headlessui/react';
 import { authenticatedFetch, authenticatedFetchJson } from '../utils/api';
 import ExportCsvButton from '../hooks/ExportCsvButton';
 import { logAudioSupportInfo } from '../utils/audioSupport';
-
+import {useConfirm} from '../hooks/useConfirm';
 
 export default function VoiceControlledFormBorges() {
   const [formData, setFormData] = useState({ title: '', description: '', interpretation: '' });
@@ -37,12 +37,14 @@ export default function VoiceControlledFormBorges() {
   const [errorMessage, setErrorMessage] = useState(null);
   const [micStatus, setMicStatus] = useState(null);
 
-
+  const { confirm, ConfirmModal } = useConfirm();
 
   const navigate = useNavigate();
   const { user, logout } = useAuth();
   const { id } = useParams(); // Get the form ID from URL parameters
 
+
+   
 
   const checkMicPermission = async () => {
     if (navigator.permissions) {
@@ -267,12 +269,7 @@ export default function VoiceControlledFormBorges() {
       //if (audioURL) {   
       let audioBlob = null;
       // Stop recording if it's still active 
-      if (isRecording) {
-
-        const confirmed = window.confirm(
-          "Do you want to stop recording?"
-        );
-        if (!confirmed) return;
+      if (isRecording) {       
 
         audioBlob = await stopRecording();
         setIsRecording(false);
@@ -484,14 +481,13 @@ export default function VoiceControlledFormBorges() {
     }
   }, [submitted, resetTranscript]);
 
- 
 
   // Handler for listening toggle
   const handleListeningToggle = async () => {
     setErrorMessage(""); // clear previous errors
 
     let permission = await checkMicPermission();
-
+   
     if (permission === "granted") {
       setMicStatus("Mic granted");
       //return callASR_API();
@@ -514,10 +510,19 @@ export default function VoiceControlledFormBorges() {
     }
 
     if (listening) {
-      setIsStopping(true);
-      // Flush remaining text before stopping (will be handled by stopListening)
-      stopWebSocketListening();
+       // Already recording: show confirmation modal
+      const confirmed = await confirm("Do you want to stop recording?");
+      if (confirmed) {
+        stopRecording();
+        setIsRecording(false);
+       
+        // else do nothing, recording continues
+        setIsStopping(true);
+        // Flush remaining text before stopping (will be handled by stopListening)
+        stopWebSocketListening();
+    }
       if (recordingEnabled && isRecording) {
+       
         await stopRecording();
         setIsRecording(false);
       }
@@ -640,9 +645,9 @@ export default function VoiceControlledFormBorges() {
               aria-pressed={listening}
               aria-label={listening ? 'Stop Listening' : 'Start Listening'}
             >
-              <Mic size={46} />
+              <Mic size={46} />             
             </button>
-
+            
            
             {warning && (
                  <div className={`bg-red-${warningBg?100:500} rounded py-2 px-2 mb-2 text-${warningBg?'black':'white'}`}>
@@ -780,13 +785,13 @@ export default function VoiceControlledFormBorges() {
         )}
         {isEditMode && (
           <>
-            <button
+            {/* <button
               type="button"
               onClick={() => navigate('/')}
               className="bg-gray-500 text-white px-4 py-2 rounded-md hover:bg-gray-600 focus:outline-none focus:ring-2 focus:ring-gray-500 mr-2"
             >
               Cancel
-            </button>
+            </button> */}
 
             {canEdit && (
               <button
@@ -871,7 +876,7 @@ export default function VoiceControlledFormBorges() {
         </div>
       )}
 
-      
+       <ConfirmModal />
     </div>
   );
 }

@@ -7,7 +7,7 @@ import { authenticatedFetchJson } from '../utils/api';
 
 
 
-export default function FormSubmissionsTable() {
+export default function FormSubmissionsTable({ isInfoOpen }) {
   const [data, setData] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -245,6 +245,8 @@ const exportToCSV = () => {
   );
 
   return (
+      <>
+      {!isInfoOpen && (
     <div className="w-full">
       <h2 className="text-2xl font-bold mb-4">Context Forms</h2>
       
@@ -254,7 +256,7 @@ const exportToCSV = () => {
           <>
             <div className='text-end'>
               <div className="fixed right-4 z-50 md:static md:bottom-auto md:left-auto md:right-auto">
-                 <button className="w-full md:w-auto bg-green-600 text-white md:text-sm text-xs md:py-3 py-1 rounded-lg shadow-lg"
+                 <button className="z-10 w-full md:w-auto bg-green-600 text-white md:text-sm text-xs md:py-3 py-1 rounded-lg shadow-lg"
                   onClick={() => {
                     if (selectedRows.length === data.length) {
                       setSelectedRows([]); // deselect all
@@ -266,7 +268,7 @@ const exportToCSV = () => {
                   {selectedRows.length === data.length ? "Deselect All" : "Select All"}
                 </button>
 
-                <button className="ml-2 w-full md:w-auto bg-blue-600 text-white md:text-sm text-xs md:py-3 py-1 rounded-lg shadow-lg" onClick={exportToCSV}>Export CSV</button>
+                <button className="z-10 ml-0 md:ml-2 mt-2 md:mt-0 w-full md:w-auto bg-blue-600 text-white md:text-sm text-xs md:py-3 py-1 rounded-lg shadow-lg" onClick={exportToCSV}>Export CSV</button>
                
               </div>
             </div>
@@ -279,5 +281,7 @@ const exportToCSV = () => {
           </>
       }
     </div>
+     )}
+    </>
   );
 } 

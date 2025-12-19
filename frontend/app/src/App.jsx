@@ -1,4 +1,5 @@
 // test
+import {useState} from 'react';
 import { Routes, Route } from 'react-router-dom';
 import Header from './components/Header';
 import Footer from './components/Footer';
@@ -18,13 +19,13 @@ import useAppWakeLock from './hooks/useAppWakeLock';
 import TermsOfUse from './components/Termsofuse';
 import './App.css';
 
-function HomePage() {
+function HomePage({isInfoOpen}) {
     return (
         <div className="container mx-auto px-4 py-8">
             <h1 className="text-3xl font-bold mb-6">Atrium Voice Notetaking</h1>
 
             <div className="mb-10">
-                <FormSubmissionsTable />
+                <FormSubmissionsTable isInfoOpen={isInfoOpen}/>
             </div>
         </div>
     );
@@ -32,14 +33,18 @@ function HomePage() {
 
 function App() {
     const { isSupported: wakeLockSupported, isActive: wakeLockActive } = useAppWakeLock(true);
+
+    const [isInfoOpen, setIsInfoOpen] = useState(false);
+
     return (
         <AuthProvider>
             <FormProvider>
                 <UnsavedChangesProvider>
                     <div className="flex flex-col min-h-screen bg-gray-50">
                         {/* Header */}
-                        <Header />
-
+                        <Header isInfoOpen={isInfoOpen}
+                                setIsInfoOpen={setIsInfoOpen}/>
+                       
                         {/* Wake Lock Status (fixed overlay) */}
                         <div className="fixed bottom-0 right-0 m-2 z-50 text-xs text-gray-600 bg-white bg-opacity-80 px-2 py-1 rounded shadow">
                             {wakeLockSupported
@@ -56,7 +61,7 @@ function App() {
 
                                 <Route path="/" element={
                                     <ProtectedRoute>
-                                        <HomePage />
+                                        <HomePage isInfoOpen={isInfoOpen}/>
                                     </ProtectedRoute>
                                 } />
 
