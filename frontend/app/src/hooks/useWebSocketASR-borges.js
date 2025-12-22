@@ -66,6 +66,7 @@ export function useWebSocketASRBorges({
   const [audioStream, setAudioStream] = useState(null);
   const [processor, setProcessor] = useState(null);
   const heartbeatRef = useRef(null);
+  const warningTimeoutRef = useRef(null);
   const [warning,setWarning]=useState(null);
   const [warningBg,setWarningBg]=useState(null);
 
@@ -88,6 +89,14 @@ export function useWebSocketASRBorges({
   // Process incremental transcription chunks
   const processIncrementalTranscription = useCallback((newChunk) => {
     console.log(`🎤 Borges New chunk: "${newChunk}"`);
+    
+    // Clear warning when we receive valid transcription
+    if (warningTimeoutRef.current) {
+      clearTimeout(warningTimeoutRef.current);
+      warningTimeoutRef.current = null;
+    }
+    setWarning(null);
+    setWarningBg(null);
     
     if (!newChunk.trim()) {
       console.log("📭 Empty chunk, skipping");
@@ -337,9 +346,14 @@ export function useWebSocketASRBorges({
           console.log(`🎤 Audio levels - RMS: ${rms.toFixed(4)}, Peak: ${max.toFixed(4)}, Min: ${min.toFixed(4)}`);
           
           if (rms < 0.001) {
-            setWarning('⚠️ Very low audio level - mic might be muted or too quiet!');
-            setWarningBg('100');
-            console.warn("⚠️ Very low audio level - mic might be muted or too quiet!");
+            // Delay warning appearance by 2 seconds
+            if (!warningTimeoutRef.current) {
+              warningTimeoutRef.current = setTimeout(() => {
+                setWarning('⚠️ Very low audio level - mic might be muted or too quiet!');
+                setWarningBg('100');
+                console.warn("⚠️ Very low audio level - mic might be muted or too quiet!");
+              }, 3000);
+            }
           }
         }
         
@@ -380,6 +394,14 @@ export function useWebSocketASRBorges({
     if (!isListening) return;
 
     try {
+      // Clear warning timeout if exists
+      if (warningTimeoutRef.current) {
+        clearTimeout(warningTimeoutRef.current);
+        warningTimeoutRef.current = null;
+      }
+      setWarning(null);
+      setWarningBg(null);
+      
       // Stop audio stream
       if (audioStream) {
         audioStream.getTracks().forEach((track) => track.stop());
