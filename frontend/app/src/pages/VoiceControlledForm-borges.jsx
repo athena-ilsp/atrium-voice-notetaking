@@ -14,9 +14,73 @@ import { useBlocker } from '../hooks/useBlocker';
 import { Loader } from 'lucide-react';  // Import Loader icon
 import { Switch } from '@headlessui/react';
 import { authenticatedFetch, authenticatedFetchJson } from '../utils/api';
-import ExportCsvButton from '../hooks/ExportCsvButton';
+
 import { logAudioSupportInfo } from '../utils/audioSupport';
 import {useConfirm} from '../hooks/useConfirm';
+
+import Collapse from "../components/Collapse";
+import NEResponse from "../components/NEResponse";
+import Export from "../components/Export";
+
+//this is demo code, will be removed when enpoint will be ready
+
+const annotatedDescrText='During the 2018 excavations at Trench V, a notable concentration of Middle Helladic pottery sherds was recovered from the primary fill (c402) of a large, sub-rectangular pit.';
+
+const annotatedInterpText='During the 2018 excavations at Trench V, a notable concentration of Middle Helladic pottery sherds was recovered from the primary fill (c402) of a large, sub-rectangular pit.';
+ 
+const responsefromNer =
+{
+  "sentences": [
+    {
+      "text": "During the 2018 excavations at Trench V, a notable concentration of Middle Helladic pottery sherds was recovered from the primary fill (c402) of a large, sub-rectangular pit.",
+      "ents": [
+        {
+          "start": 31,
+          "end": 39,
+          "label": "LOCATION",
+          "text": "Trench V",
+          "score": 0.7744557857513428
+        },
+        {
+          "start": 84,
+          "end": 98,
+          "label": "ARTEFACT",
+          "text": "pottery sherds",
+          "score": 0.7802374362945557
+        },
+        {
+          "start": 136,
+          "end": 140,
+          "label": "CONTEXT_ID",
+          "text": "c402",
+          "score": 0.9642389416694641
+        },
+        {
+          "start": 154,
+          "end": 173,
+          "label": "CONTEXT",
+          "text": "sub-rectangular pit",
+          "score": 0.8009381890296936
+        }
+      ]
+    }
+  ]
+};
+
+
+const palette = {
+  "ARTEFACT": "#FFB3B3",
+  "PERIOD": "#B3D1FF",
+  "LOCATION": "#B3FFB3",
+  "CONTEXT": "#FFE6B3",
+  "FEATURE": "#D9B3FF",
+  "CONTEXT_ID": "#E8F1F2",
+  "MATERIAL": "#FFCCB3",
+  "SPECIES": "#B3FFE6"
+};
+
+const entities=responsefromNer.sentences[0].ents;
+//console.log(entities);
 
 export default function VoiceControlledFormBorges() {
   const [formData, setFormData] = useState({ title: '', description: '', interpretation: '' });
@@ -144,6 +208,8 @@ export default function VoiceControlledFormBorges() {
             title: data.title || '',
             description: data.description || '',
             interpretation: data.interpretation || '',
+            ner_description: data.annotated_description || '',
+            ner_interpretation: data.annotated_interpretation || '',
           };
 
           // Set both current and initial form data
@@ -732,6 +798,16 @@ export default function VoiceControlledFormBorges() {
               } `}  //${listening ? 'pointer-events-none' : ''} 
           />
         </div>
+        <div className="mb-4 ">
+            <Collapse title="Annotated description">               
+                <NEResponse
+                  text={annotatedDescrText}
+                  //text={formData.ner_description} TODO when endpoint is ready
+                  entities={entities}
+                  palette={palette}
+                />            
+            </Collapse>
+        </div>
 
         <div className="mb-4">
           <label
@@ -758,6 +834,17 @@ export default function VoiceControlledFormBorges() {
               } rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 ${isEditMode && !canEdit ? 'bg-gray-100' : ''
               } `}  //${listening ? 'pointer-events-none' : ''} 
           />
+        </div>
+
+         <div className="mb-4 ">
+            <Collapse title="Annotated interpretation">
+               <NEResponse
+                  text={annotatedInterpText}
+                  //text={formData.ner_interpretation} TODO when endpoint is ready
+                  entities={entities}
+                  palette={palette}
+                />   
+            </Collapse>
         </div>
 
             <button
@@ -822,7 +909,7 @@ export default function VoiceControlledFormBorges() {
                 Delete
               </button>
             )}
-            <ExportCsvButton sheetId={id} />
+            <Export ids={id} />
           </>
         )}
       </form>

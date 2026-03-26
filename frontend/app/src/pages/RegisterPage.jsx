@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-
+import LanguageDropdown from '../components/LanguageSelector';
 function RegisterPage() {
+
+
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   //const [fullName, setFullName] = useState('');
@@ -9,7 +11,8 @@ function RegisterPage() {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [loading, setLoading] = useState(false);
-  
+  const [selectedLanguage, setSelectedLanguage] = useState("en-GB"); // default
+
   const navigate = useNavigate();
   
   const handleSubmit = async (e) => {
@@ -29,6 +32,7 @@ function RegisterPage() {
           username,
           password,
           full_name: '',
+          selectedLanguage,
           email,
         }),
       });
@@ -114,16 +118,22 @@ function RegisterPage() {
           
           <div className="mb-6">
             <label htmlFor="email" className="block text-gray-700 text-sm font-bold mb-2">
-              Email*
+              Email (optional)
             </label>
             <input
               type="email"
               id="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline"
-              required
-            />
+            className="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline"
+              />
+          </div>
+           <div className="mb-6">
+            <label htmlFor="Language" className="block text-gray-700 text-sm font-bold mb-2">
+              Native Language (optional)
+            </label>
+            <LanguageDropdown value={selectedLanguage} onChange={setSelectedLanguage} // parent updates the state
+         />
           </div>
            <div>
              <p className="font-semibold text-sm mb-2"><span> By creating an account, you acknowledge that you have read and agree to the </span> <Link to="/terms">Terms of Use</Link>.</p>
