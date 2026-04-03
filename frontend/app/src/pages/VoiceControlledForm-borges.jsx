@@ -798,17 +798,17 @@ export default function VoiceControlledFormBorges() {
               } `}  //${listening ? 'pointer-events-none' : ''} 
           />
         </div>
+        {(isEditMode) && (
         <div className="mb-4 ">
             <Collapse title="Annotated description">               
                 <NEResponse
-                  text={annotatedDescrText}
-                  //text={formData.ner_description} TODO when endpoint is ready
+                  text={formData.ner_description}
                   entities={entities}
                   palette={palette}
                 />            
             </Collapse>
         </div>
-
+        )}
         <div className="mb-4">
           <label
             htmlFor="interpretation"
@@ -836,16 +836,17 @@ export default function VoiceControlledFormBorges() {
           />
         </div>
 
+         {(isEditMode) && (
          <div className="mb-4 ">
             <Collapse title="Annotated interpretation">
                <NEResponse
-                  text={annotatedInterpText}
-                  //text={formData.ner_interpretation} TODO when endpoint is ready
+                  text={formData.ner_interpretation}
                   entities={entities}
                   palette={palette}
                 />   
             </Collapse>
         </div>
+        )}
 
             <button
                 type="button"
