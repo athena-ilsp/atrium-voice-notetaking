@@ -1,19 +1,25 @@
+import csv
+import io
 import os
 import re
+import json
 import shutil
 import uuid
+import zipfile
 from datetime import datetime, timedelta, timezone
+from io import BytesIO
+from typing import List
 
 import jwt
 import requests
 from dotenv import load_dotenv
-from fastapi import Depends, FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import BackgroundTasks, Depends, FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import APIKeyHeader, OAuth2PasswordRequestForm
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, StreamingResponse
 from passlib.context import CryptContext
 from pydantic import BaseModel
-from sqlalchemy import Column, DateTime, ForeignKey, Integer, String, create_engine
+from sqlalchemy import Column, DateTime, ForeignKey, Integer, String, Text, create_engine
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import joinedload, relationship, sessionmaker, Session
 from pydub import AudioSegment
@@ -26,6 +32,7 @@ SERVER_PORT = int(os.getenv("SERVER_PORT", "9500"))
 DATABASE_NAME = os.getenv("DATABASE_NAME", "archeonotes.db")
 POSTGRES_PORT = int(os.getenv("POSTGRES_PORT", "5432"))
 ASR_API_URL = os.getenv("ASR_API_URL", "http://0.0.0.0:18040")
+NER_API_URL = os.getenv("NER_API_URL", "https://nlp.ilsp.gr/atrium-api/")
 
 # Database Setup
 DATABASE_URL = (
@@ -67,11 +74,12 @@ class ContextSheet(Base):
     title = Column(String, index=True)
     description = Column(String)
     interpretation = Column(String, nullable=True)
+    annotated_description = Column(Text, nullable=True)
+    annotated_interpretation = Column(Text, nullable=True)
     context_sheet_type = Column(String)
-    recording_filename = Column(String)
+    recording_filename = Column(String, nullable=True)
     created_by = Column(Integer, ForeignKey("users.id"))
     created_at = Column(DateTime, default=datetime.utcnow)
-    recording_filename = Column(String, nullable=True)
 
     user = relationship("User")
 
@@ -257,6 +265,46 @@ async def refresh_token(
 ### Context Sheet Endpoints ###
 
 
+def _call_ner(text: str) -> str | None:
+    """Call the NER endpoint and return the raw JSON response string, or None on failure."""
+    try:
+        response = requests.post(
+            f"{NER_API_URL}/ner",
+            json={"text": text},
+            timeout=60,
+        )
+        if response.status_code == 200:
+            return response.text
+        print(f"NER endpoint returned {response.status_code}: {response.text}")
+    except Exception as e:
+        print(f"NER request failed: {e}")
+    return None
+
+
+def run_ner_annotation(sheet_id: int, description: str, interpretation: str | None):
+    """Background task: annotate description and interpretation via NER and persist results."""
+    db = SessionLocal()
+    try:
+        sheet = db.query(ContextSheet).filter(ContextSheet.id == sheet_id).first()
+        if not sheet:
+            return
+
+        sheet.annotated_description = _call_ner(description)
+
+        if interpretation:
+            sheet.annotated_interpretation = _call_ner(interpretation)
+        else:
+            sheet.annotated_interpretation = None
+
+        db.commit()
+        print(f"NER annotation completed for context sheet {sheet_id}")
+    except Exception as e:
+        print(f"NER annotation failed for context sheet {sheet_id}: {e}")
+        db.rollback()
+    finally:
+        db.close()
+
+
 def generate_safe_filename(extension: str) -> str:
     """Generate a safe filename using UUID, removing any non-alphanumeric characters."""
     # Generate UUID and remove hyphens
@@ -281,6 +329,7 @@ def convert_audio_to_mp3(input_path: str, output_path: str) -> bool:
 
 @app.post("/context-sheets/")
 async def create_context_sheet(
+    background_tasks: BackgroundTasks,
     title: str = Form(...),
     description: str = Form(...),
     interpretation: str = Form(None),
@@ -341,6 +390,8 @@ async def create_context_sheet(
     db.commit()
     db.refresh(new_sheet)
 
+    background_tasks.add_task(run_ner_annotation, new_sheet.id, description, interpretation)
+
     return {"msg": "Context sheet created", "id": new_sheet.id}
 
 
@@ -358,8 +409,8 @@ async def get_context_sheets(
             "id": sheet.id,
             "title": sheet.title,
             "description": sheet.description,
+            "interpretation": sheet.interpretation,
             "context_sheet_type": sheet.context_sheet_type,
-            "interpretation":sheet.interpretation,
             "recording_filename": sheet.recording_filename,
             "created_by": sheet.created_by,
             "created_at": sheet.created_at,
@@ -395,6 +446,8 @@ async def get_context_sheet(
         "title": sheet.title,
         "description": sheet.description,
         "interpretation": sheet.interpretation,
+        "annotated_description": json.loads(sheet.annotated_description) if sheet.annotated_description else None,
+        "annotated_interpretation": json.loads(sheet.annotated_interpretation) if sheet.annotated_interpretation else None,
         "context_sheet_type": sheet.context_sheet_type,
         "recording_filename": sheet.recording_filename,
         "created_by": sheet.created_by,
@@ -426,6 +479,7 @@ async def delete_context_sheet(
 @app.put("/context-sheets/{sheet_id}")
 async def update_context_sheet(
     sheet_id: int,
+    background_tasks: BackgroundTasks,
     title: str = Form(...),
     description: str = Form(...),
     interpretation: str = Form(None),
@@ -500,7 +554,9 @@ async def update_context_sheet(
     # Save changes
     db.commit()
     db.refresh(sheet)
-    
+
+    background_tasks.add_task(run_ner_annotation, sheet.id, description, interpretation)
+
     return {"msg": "Context sheet updated", "id": sheet.id}
 
 
@@ -531,43 +587,93 @@ async def transcribe_audio(file: UploadFile = File(...)):
     return {"filename": file.filename, "transcription": transcription}
 
 
-### Export Context Sheet ###
-import csv
+### Export Context Sheets ###
 
-@app.get("/export/{sheet_title}")
-async def export_context_sheet(
-    context_sheet_number: int,
+
+@app.get("/export/")
+async def export_context_sheets(
+    sheet_ids: str,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    sheet = (
+    parsed_ids: List[int] = []
+    for raw in sheet_ids.split(","):
+        raw = raw.strip()
+        if not raw:
+            continue
+        try:
+            parsed_ids.append(int(raw))
+        except ValueError:
+            raise HTTPException(status_code=400, detail=f"Invalid sheet id: {raw}")
+
+    if not parsed_ids:
+        raise HTTPException(status_code=400, detail="No sheet ids provided")
+
+    sheets = (
         db.query(ContextSheet)
-        .filter(ContextSheet.title == context_sheet_number, ContextSheet.created_by == user.id)
-        .first()
+        .filter(ContextSheet.id.in_(parsed_ids))
+        .all()
     )
-    if not sheet:
-        raise HTTPException(status_code=404, detail="Context Sheet not found")
 
-    os.makedirs("exports", exist_ok=True)
+    if not sheets:
+        raise HTTPException(status_code=404, detail="No context sheets found for the given ids")
 
-    # Define file path
-    file_path = f"exports/context_sheet_{context_sheet_number}.csv"
+    found_ids = {s.id for s in sheets}
+    missing = [sid for sid in parsed_ids if sid not in found_ids]
+    if missing:
+        raise HTTPException(status_code=404, detail=f"Context sheets not found: {missing}")
 
-    # Write to CSV
-    with open(file_path, "w", newline="", encoding="utf-8") as csvfile:
-        writer = csv.DictWriter(csvfile, fieldnames=[
-            "dctermcs:identifier",
-            "dcterms:description",
-            "cidoc-crm:P67i_is_referred_to_by"
-        ])
-        writer.writeheader()
-        writer.writerow({
-            "dctermcs:identifier": sheet.title,
-            "dcterms:description": sheet.description,
-            "cidoc-crm:P67i_is_referred_to_by": sheet.interpretation or ""
-        })
+    zip_buffer = BytesIO()
+    with zipfile.ZipFile(zip_buffer, "w", zipfile.ZIP_DEFLATED) as zf:
+        for sheet in sheets:
+            date_str = sheet.created_at.strftime("%Y-%m-%d") if sheet.created_at else "unknown"
+            folder_name = f"{sheet.title}_{date_str}"
 
-    return {"export_path": file_path, "msg": "Context sheet exported as CSV successfully"}
+            # --- CSV ---
+            csv_buffer = BytesIO()
+            text_wrapper = io.TextIOWrapper(csv_buffer, encoding="utf-8", newline="")
+            writer = csv.DictWriter(text_wrapper, fieldnames=[
+                "dctermcs:identifier",
+                "dcterms:description",
+                "cidoc-crm:P67i_is_referred_to_by",
+            ])
+            writer.writeheader()
+            writer.writerow({
+                "dctermcs:identifier": sheet.title,
+                "dcterms:description": sheet.description,
+                "cidoc-crm:P67i_is_referred_to_by": sheet.interpretation or "",
+            })
+            text_wrapper.flush()
+            text_wrapper.detach()
+            zf.writestr(f"{folder_name}/{folder_name}.csv", csv_buffer.getvalue())
+
+            # --- NER JSON (combined description + interpretation annotations) ---
+            ner_combined = {
+                "description": json.loads(sheet.annotated_description) if sheet.annotated_description else None,
+                "interpretation": json.loads(sheet.annotated_interpretation) if sheet.annotated_interpretation else None,
+            }
+            ner_json_bytes = json.dumps(ner_combined, ensure_ascii=False, indent=2).encode("utf-8")
+            zf.writestr(f"{folder_name}/{folder_name}_ner.json", ner_json_bytes)
+
+            # --- Audio file ---
+            if sheet.recording_filename:
+                audio_path = os.path.join("uploads", sheet.recording_filename)
+                if os.path.exists(audio_path):
+                    zf.write(audio_path, f"{folder_name}/{sheet.recording_filename}")
+
+    zip_buffer.seek(0)
+
+    if len(sheets) == 1:
+        date_str = sheets[0].created_at.strftime("%Y-%m-%d") if sheets[0].created_at else "unknown"
+        zip_filename = f"{sheets[0].title}_{date_str}.zip"
+    else:
+        zip_filename = "context_sheets_export.zip"
+
+    return StreamingResponse(
+        zip_buffer,
+        media_type="application/zip",
+        headers={"Content-Disposition": f'attachment; filename="{zip_filename}"'},
+    )
 
 
 ### Recording File Serving ###
