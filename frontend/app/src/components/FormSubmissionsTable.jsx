@@ -1,11 +1,13 @@
 import { useMemo, useEffect, useState } from 'react';
 import DataTable from './DataTable';
 import { useNavigate } from 'react-router-dom';
-import { Edit, Eye, Mic, Volume2 } from 'lucide-react';
+import { CircleCheck,OctagonAlert  } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { authenticatedFetchJson } from '../utils/api';
 
+import Tooltip from './Tooltip';
 
+import Export from './Export';
 
 export default function FormSubmissionsTable({ isInfoOpen }) {
   const [data, setData] = useState([]);
@@ -14,6 +16,7 @@ export default function FormSubmissionsTable({ isInfoOpen }) {
   const navigate = useNavigate();
   const { logout } = useAuth();
 
+    
   useEffect(() => {
     const fetchSheets = async () => {
       setLoading(true);
@@ -63,41 +66,7 @@ const handleRowSelect = (id) => {
   );
 };
 
-const exportToCSV = () => {
-  
-      // 1️⃣ Filter selected rows
-      const selectedData = data.filter((row) => selectedRows.includes(row.id));
-      
-      // 2️⃣ Sort selected rows
-      const sortedData = [...selectedData].sort((a, b) => 
-        new Date(b.created_at) - new Date(a.created_at)  //  descending
-        // Use: new Date(b.date) - new Date(a.date)  // ascending
-      );
-      //console.log(sortedData);
-      
-      if (selectedRows.length === 0) {
-      alert('Please select at least one row to export.');
-      return;
-    }
-    const csvContent = [
-      ['dctermcs:identifier', 'dcterms:description', 'cidoc-crm:P67i_is_referred_to_by'],
-      ...sortedData.map((row) => [`"${row.title}"`, `"${row.description}"`, `"${row.interpretation}"`]),
-    ]
-      .map((e) => e.join(';'))
-      .join('\n');
-
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const link = document.createElement('a');
-    link.href = URL.createObjectURL(blob);
-    link.setAttribute('download', 'context_sheets.csv');
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-  
-};
-
-
-
+const selectedIds=selectedRows.join(',');
 
   const columns = useMemo(
     () => [
@@ -150,6 +119,24 @@ const exportToCSV = () => {
           return utcDate.toLocaleString();
         },
         size: 180,
+      },
+      {
+        id:'annotation',
+        accessorKey: 'Annotation exists',
+        header: 'Annotation',
+        cell: (info) => {
+          const hasAnnotation = !!info.getValue();
+          if (!hasAnnotation) return <Tooltip text="Annotation not exists"><OctagonAlert color='#c51e1e'/></Tooltip>;
+          return(
+            <div className="relative group inline-flex text-center">
+              <Tooltip text="Annotation exists">
+                <CircleCheck color="#35b135" />
+              </Tooltip>              
+            </div>
+          )
+        },
+        size: 300,
+        meta: { hideOnMobile: true },
       },
       // {
       //   accessorKey: 'recording_filename',
@@ -268,8 +255,10 @@ const exportToCSV = () => {
                   {selectedRows.length === data.length ? "Deselect All" : "Select All"}
                 </button>
 
-                <button className="z-10 ml-0 md:ml-2 mt-2 md:mt-0 w-full md:w-auto bg-blue-600 text-white md:text-sm text-xs md:py-3 py-1 rounded-lg shadow-lg" onClick={exportToCSV}>Export CSV</button>
-               
+                {/* <button className="z-10 ml-0 md:ml-2 mt-2 md:mt-0 w-full md:w-auto bg-blue-600 text-white md:text-sm text-xs md:py-3 py-1 rounded-lg shadow-lg" onClick={exportAll}>Export</button>*/}
+                <Export ids={selectedIds}
+                />
+
               </div>
             </div>
             <DataTable 

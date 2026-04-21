@@ -128,24 +128,24 @@ export default function DataTable({ data, columns, onRowClick, initialSorting = 
                   key={row.id}
                   className="hover:bg-blue-100 active:bg-blue-200 cursor-pointer transition-colors duration-150 text-gray-700"
                   onClick={() => {
-                    console.log('Row clicked:', row.original);
+                    //console.log('Row clicked:', row.original);
                     if (onRowClick) onRowClick(row.original);
                   }}
                 >
                   {row.getVisibleCells().map((cell) => (
+                   
                     <td key={cell.id} 
-                      className="px-6 py-4" 
+                      className= {(cell.column.id=='annotation')?"text-center px-6 py-4":"px-6 py-4"}
                       data-label={cell.column.columnDef.header}
                       onClick={(e) => {
                         // Handle checkbox column ONLY
-                        if (cell.column.id === "select") {
-                          console.log(cell.column.id);
+                        if (cell.column.id === "select") {                         
                           e.stopPropagation();
                           //handleRowSelect(row.original.id);
                         }                        
-                      }}
-                       
+                      }}                       
                       >
+                   
                       {flexRender(
                         cell.column.columnDef.cell,
                         cell.getContext()
