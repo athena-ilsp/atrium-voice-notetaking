@@ -47,12 +47,15 @@ function Header({ isInfoOpen, setIsInfoOpen }) {
   };
 
   return (
-    <header className="fixed top-0 left-0 right-0 bg-blue-600 text-white shadow-lg z-50">
+    <header className="fixed top-0 left-0 right-0 bg-slate-700 text-white shadow-lg z-50">
       <nav className="container mx-auto px-4 h-16 flex items-center justify-between">
-        <NavLinkWithWarning to="/" className="text-2xl font-bold hover:text-blue-100">
-         {/* <img src={LogoImg} className="w-full h-auto max-h-10" alt="Atrium app"/>*/}
-          <img src={LogoImg} className="w-auto h-10 object-contain" alt="Atrium app"/>
-        </NavLinkWithWarning>
+        <div className="flex items-center text-start">
+          <NavLinkWithWarning to="/" className="flex items-center text-2xl font-bold hover:text-blue-100">
+          {/* <img src={LogoImg} className="w-full h-auto max-h-10" alt="Atrium app"/>*/}
+            <img src={LogoImg} className="w-auto h-10 object-contain" alt="Atrium app"/>          
+          <h1 className=" ml-2 mt-1 text-2xl font-semibold hidden lg:block text-white hover:text-gray-100">Atrium Voice Notetaking</h1>
+          </NavLinkWithWarning>
+        </div>
         <ul className="flex list-none m-0 p-0 items-center">
           {/* <li>
             <NavLinkWithWarning 
@@ -69,22 +72,18 @@ function Header({ isInfoOpen, setIsInfoOpen }) {
           </li> */}
           <li>
             <InfoButton
-              title="User Manual for Atrium Voice Notetaking App"   isOpen={isInfoOpen}   setIsOpen={setIsInfoOpen}              
+              title="User Manual for Atrium Voice Notetaking App"  isOpen={isInfoOpen}  setIsOpen={setIsInfoOpen}              
             />
           </li>
           {isAuthenticated && (
             <li>
               <NavLinkWithWarning 
                 to="/voice-form" 
-                className={({ isActive }) => 
-                  `px-4 py-2 mx-2 rounded-md transition-colors 
-                  bg-black text-white hover:bg-gray-800 ${
-                    isActive ? 'bg-gray-900' : ''
-                  }`
-                }
-                onClick={handleNewSheetClick}
-              >
-                New sheet
+                className="bg-white text-gray-800 font-semibold rounded border-b-2 border-green-500 hover:border-green-600 hover:bg-green-500 hover:text-white shadow-md py-2 px-6 inline-flex items-center"
+                onClick={handleNewSheetClick} >
+                 <span class="mr-2 hidden lg:block">New Sheet</span>
+                  <span class="mr-2 block lg:hidden">New</span>
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-plus-icon lucide-plus"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
               </NavLinkWithWarning>
             </li>
           )}
@@ -108,21 +107,23 @@ function Header({ isInfoOpen, setIsInfoOpen }) {
                 {/* <span className="mr-2 text-sm font-medium">Hi, {user.fullName}</span> */}
                 <button
                   onClick={handleLogout}
-                  className="px-4 py-2 bg-red-500 hover:bg-red-600 rounded-md transition-colors"
-                >
-                  Logout
+                  className="bg-white text-gray-800 font-semibold rounded 
+             border-b-2 border-b-red-500 
+             hover:border-b-red-600 hover:bg-red-500 hover:text-white 
+             shadow-md py-2 px-6 inline-flex items-center" >
+                 <span class="mr-2">Logout</span>
+                  <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-log-out-icon lucide-log-out"><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/></svg>
+              
                 </button>
               </div>
             ) : (
               <NavLinkWithWarning
                 to="/login"
-                className={({ isActive }) => 
-                  `px-4 py-2 bg-green-500 hover:bg-green-600 rounded-md transition-colors text-white ${
-                    isActive ? 'bg-green-600' : ''
-                  }`
-                }
+                className="bg-white text-gray-800 font-semibold rounded border-b-2 border-blue-500 hover:border-blue-600 hover:bg-blue-500 hover:text-white shadow-md py-2 px-6 inline-flex items-center"
+                
               >
-                Login
+                 <span class="mr-2">Sign In</span>
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-square-arrow-right-enter-icon lucide-square-arrow-right-enter"><path d="m10 16 4-4-4-4"/><path d="M3 12h11"/><path d="M3 8V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-3"/></svg>
               </NavLinkWithWarning>
             )}
           </li>

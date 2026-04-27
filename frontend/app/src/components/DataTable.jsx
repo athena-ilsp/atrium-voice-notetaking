@@ -55,9 +55,10 @@ export default function DataTable({ data, columns, onRowClick, initialSorting = 
   });
 
   return (
-    <div className="w-full">
+    <div className="w-full ">
       {/* Search Filter */}
-      <div className="mb-4">
+      <div className="flex mb-4">
+        <div>
         <input
           type="text"
           value={globalFilter ?? ''}
@@ -65,7 +66,8 @@ export default function DataTable({ data, columns, onRowClick, initialSorting = 
           placeholder="Search all columns..."
           className="px-3 py-2 border border-gray-300 rounded-md w-full max-w-xs focus:outline-none focus:ring-2 focus:ring-blue-500"
         />
-        <div className="text-end text-xs py-2">By default, the columns are sorted by creation date.</div>
+        </div>
+        <div className="ml-auto text-xs pt-4">By default, the columns are sorted by creation date.</div>
       </div>
 
       {/* Table */}
@@ -94,18 +96,18 @@ export default function DataTable({ data, columns, onRowClick, initialSorting = 
       </div>
 
       <div className="overflow-x-auto overflow-y-hidden rounded-lg border border-gray-200 shadow-md">
-        <table className="w-full border-collapse bg-white text-left text-sm text-gray-500">
-          <thead className="bg-gray-50">
+        <table className="w-full border-collapse bg-white text-center text-sm text-gray-500">
+          <thead className="bg-slate-100 text-slate-700">
             {table.getHeaderGroups().map((headerGroup) => (
-              <tr key={headerGroup.id}>
+              <tr key={headerGroup.id} className="border-b hover:bg-slate-50">
                 {headerGroup.headers.map((header) => (
                   <th
                     key={header.id}
                     scope="col"
-                    className="px-6 py-4 font-medium text-gray-900"
+                    className="px-6 py-4 font-medium text-gray-900 text-center"
                     onClick={header.column.getToggleSortingHandler()}
                   >
-                    <div className="flex items-center gap-2 cursor-pointer">
+                    <div className="flex justify-center items-center gap-2 cursor-pointer">
                       {flexRender(
                         header.column.columnDef.header,
                         header.getContext()

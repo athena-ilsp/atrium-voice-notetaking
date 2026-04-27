@@ -2,6 +2,7 @@
 import {React,useState} from "react";
 import { useAuth } from "../context/AuthContext";
 import { authenticatedFetchJson } from '../utils/api';
+import {Download} from 'lucide-react';
 
 export default function Export({ids}) {
      const [loading, setLoading] = useState(false);
@@ -49,8 +50,9 @@ export default function Export({ids}) {
 
      return (
         <button onClick={downloadZip} disabled={loading || !ids || ids.length === 0}
-            className="z-10 ml-0 md:ml-2 mt-2 md:mt-0 w-full md:w-auto bg-blue-600 text-white md:text-sm text-xs md:py-3 py-1 rounded-lg shadow-lg">Export 
-            {loading ? 'Downloading...' : ''}
+            className="ml-2 bg-white text-gray-800 font-bold rounded border-b-2 border-b-yellow-500 hover:border-yellow-600 hover:bg-yellow-500 hover:text-white shadow-md py-2 px-6 inline-flex items-center">Export 
+             <span class="mr-2">{loading ? 'Downloading...' : ''}</span>
+            <Download size="18"/>
         </button>
   ); 
 

@@ -13,7 +13,7 @@ export default function InfoButton({ title = "Information" ,isOpen, setIsOpen })
       {/* The icon button */}
       <button 
         onClick={() => setIsOpen(true)} 
-        className="info-btn"
+        className="info-btn mx-2"
         aria-label="More information"
       >
         <Info size={30} />

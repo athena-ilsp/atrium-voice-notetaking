@@ -1,7 +1,7 @@
 import { useMemo, useEffect, useState } from 'react';
 import DataTable from './DataTable';
 import { useNavigate } from 'react-router-dom';
-import { CircleCheck,OctagonAlert  } from 'lucide-react';
+import { CircleCheck,OctagonAlert,Square,SquareCheckBig  } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { authenticatedFetchJson } from '../utils/api';
 
@@ -126,7 +126,7 @@ const selectedIds=selectedRows.join(',');
         header: 'Annotation',
         cell: (info) => {
           const hasAnnotation = !!info.getValue();
-          if (!hasAnnotation) return <Tooltip text="Annotation not exists"><OctagonAlert color='#c51e1e'/></Tooltip>;
+          if (!hasAnnotation) return <Tooltip text="Annotation not exists"><OctagonAlert size="20" color='#d42c35'/></Tooltip>;
           return(
             <div className="relative group inline-flex text-center">
               <Tooltip text="Annotation exists">
@@ -211,8 +211,8 @@ const selectedIds=selectedRows.join(',');
                 checked={isChecked}
                 onChange={() => handleRowSelect(row.original.id)}
                 style={{
-                  width: "24px",   // bigger checkbox
-                  height: "24px",
+                  width: "20px",   // bigger checkbox
+                  height: "20px",
                 }}
               />
             </label>          
@@ -235,32 +235,43 @@ const selectedIds=selectedRows.join(',');
       <>
       {!isInfoOpen && (
     <div className="w-full">
-      <h2 className="text-2xl font-bold mb-4">Context Forms</h2>
+      <h2 className="text-xl font-semibold mb-6">Context Forms</h2>
       
       {loading && <div>Loading...</div>}
       {error && <div className="text-red-600">{error}</div>}
       {!loading && !error &&
           <>
-            <div className='text-end'>
-              <div className="fixed right-4 z-50 md:static md:bottom-auto md:left-auto md:right-auto">
-                 <button className="z-10 w-full md:w-auto bg-green-600 text-white md:text-sm text-xs md:py-3 py-1 rounded-lg shadow-lg"
-                  onClick={() => {
-                    if (selectedRows.length === data.length) {
-                      setSelectedRows([]); // deselect all
-                    } else {
-                      setSelectedRows(data.map((row) => row.id)); // select all
-                    }
-                  }}
-                >
-                  {selectedRows.length === data.length ? "Deselect All" : "Select All"}
+            <div className="w-full flex justify-end">
+              <div className="fixed right-4 z-50 flex flex-col space-y-2 
+              sm:flex-col sm:space-y-2 sm:w-40 
+              md:static md:flex-row md:space-x-2 md:space-y-0 md:w-auto">
+                 <button
+                  className={`bg-white text-gray-800 font-semibold rounded border-b-2 
+                    border-b-${selectedRows.length === data.length ?'red':'green' }-500 
+                    hover:border-b-${selectedRows.length === data.length ?'red':'green' }-600 
+                    hover:bg-${selectedRows.length === data.length ?'red':'green' }-500 
+                    hover:text-white 
+                    hover:!border-${selectedRows.length === data.length ?'red':'green' }
+                    shadow-md py-2 px-6 inline-flex items-center`}                  
+                          onClick={() => {
+                            if (selectedRows.length === data.length) {
+                              setSelectedRows([]); // deselect all
+                            } else {
+                              setSelectedRows(data.map((row) => row.id)); // select all
+                            }
+                          }}
+                  >
+                  
+                  <span class="mr-2">{selectedRows.length === data.length ? "Deselect All" : "Select All"}</span>
+                  {selectedRows.length === data.length ? <Square size="18"/>:<SquareCheckBig size="18"/>}              
                 </button>
 
-                {/* <button className="z-10 ml-0 md:ml-2 mt-2 md:mt-0 w-full md:w-auto bg-blue-600 text-white md:text-sm text-xs md:py-3 py-1 rounded-lg shadow-lg" onClick={exportAll}>Export</button>*/}
-                <Export ids={selectedIds}
-                />
+                <Export ids={selectedIds} />
 
               </div>
-            </div>
+            </div> 
+            
+
             <DataTable 
               data={data} 
               columns={columns} 
