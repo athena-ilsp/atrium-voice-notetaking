@@ -289,7 +289,7 @@ def run_ner_annotation(sheet_id: int, description: str, interpretation: str | No
         if not sheet:
             return
 
-        sheet.annotated_description = _call_ner(description)
+        sheet.annotated_description = _call_ner(description)        # CHECKME: why is interpretation different from description?
 
         if interpretation:
             sheet.annotated_interpretation = _call_ner(interpretation)
@@ -331,7 +331,7 @@ def convert_audio_to_mp3(input_path: str, output_path: str) -> bool:
 async def create_context_sheet(
     background_tasks: BackgroundTasks,
     title: str = Form(...),
-    description: str = Form(...),
+    description: str = Form(...),           # CHECKME: why is interpretation different from description?
     interpretation: str = Form(None),
     context_sheet_type: str = Form(None),
     audio: UploadFile = File(None),

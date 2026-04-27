@@ -22,52 +22,6 @@ import Collapse from "../components/Collapse";
 import NEResponse from "../components/NEResponse";
 import Export from "../components/Export";
 
-//this is demo code, will be removed when enpoint will be ready
-
-const annotatedDescrText='During the 2018 excavations at Trench V, a notable concentration of Middle Helladic pottery sherds was recovered from the primary fill (c402) of a large, sub-rectangular pit.';
-
-const annotatedInterpText='During the 2018 excavations at Trench V, a notable concentration of Middle Helladic pottery sherds was recovered from the primary fill (c402) of a large, sub-rectangular pit.';
- 
-const responsefromNer =
-{
-  "sentences": [
-    {
-      "text": "During the 2018 excavations at Trench V, a notable concentration of Middle Helladic pottery sherds was recovered from the primary fill (c402) of a large, sub-rectangular pit.",
-      "ents": [
-        {
-          "start": 31,
-          "end": 39,
-          "label": "LOCATION",
-          "text": "Trench V",
-          "score": 0.7744557857513428
-        },
-        {
-          "start": 84,
-          "end": 98,
-          "label": "ARTEFACT",
-          "text": "pottery sherds",
-          "score": 0.7802374362945557
-        },
-        {
-          "start": 136,
-          "end": 140,
-          "label": "CONTEXT_ID",
-          "text": "c402",
-          "score": 0.9642389416694641
-        },
-        {
-          "start": 154,
-          "end": 173,
-          "label": "CONTEXT",
-          "text": "sub-rectangular pit",
-          "score": 0.8009381890296936
-        }
-      ]
-    }
-  ]
-};
-
-
 const palette = {
   "ARTEFACT": "#FFB3B3",
   "PERIOD": "#B3D1FF",
@@ -78,9 +32,6 @@ const palette = {
   "MATERIAL": "#FFCCB3",
   "SPECIES": "#B3FFE6"
 };
-
-const entities=responsefromNer.sentences[0].ents;
-//console.log(entities);
 
 export default function VoiceControlledFormBorges() {
   const [formData, setFormData] = useState({ title: '', description: '', interpretation: '' });
@@ -798,14 +749,17 @@ export default function VoiceControlledFormBorges() {
               } `}  //${listening ? 'pointer-events-none' : ''} 
           />
         </div>
-        {(isEditMode) && (
+        {(isEditMode) && formData.ner_description && (
         <div className="mb-4 ">
-            <Collapse title="Annotated description">               
-                <NEResponse
-                  text={formData.ner_description}
-                  entities={entities}
-                  palette={palette}
-                />            
+            <Collapse title="Annotated description">
+                {formData.ner_description.sentences.map((sentence, i) => (
+                  <NEResponse
+                    key={i}
+                    text={sentence.text}
+                    entities={sentence.ents}
+                    palette={palette}
+                  />
+                ))}
             </Collapse>
         </div>
         )}
@@ -836,14 +790,17 @@ export default function VoiceControlledFormBorges() {
           />
         </div>
 
-         {(isEditMode) && (
-         <div className="mb-4 ">
+        {(isEditMode) && formData.ner_interpretation && (
+        <div className="mb-4 ">
             <Collapse title="Annotated interpretation">
-               <NEResponse
-                  text={formData.ner_interpretation}
-                  entities={entities}
-                  palette={palette}
-                />   
+                {formData.ner_interpretation.sentences.map((sentence, i) => (
+                  <NEResponse
+                    key={i}
+                    text={sentence.text}
+                    entities={sentence.ents}
+                    palette={palette}
+                  />
+                ))}
             </Collapse>
         </div>
         )}
