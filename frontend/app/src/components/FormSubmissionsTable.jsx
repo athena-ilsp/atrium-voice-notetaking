@@ -242,9 +242,14 @@ const selectedIds=selectedRows.join(',');
       {!loading && !error &&
           <>
             <div className="w-full flex justify-end">
-              <div className="fixed right-4 z-50 flex flex-col space-y-2 
+              <div className="fixed right-4 z-40 flex flex-col space-y-2 
               sm:flex-col sm:space-y-2 sm:w-40 
               md:static md:flex-row md:space-x-2 md:space-y-0 md:w-auto">
+              {/* <div className='fixed right-4 z-40
+                flex flex-col space-y-2
+                sm:flex-col sm:space-y-2 sm:w-40
+                md:static md:flex-row md:space-x-2 md:space-y-0 md:w-auto
+                '> */}
                  <button
                   className={`bg-white text-gray-800 font-semibold rounded border-b-2 
                     border-b-${selectedRows.length === data.length ?'red':'green' }-500 
