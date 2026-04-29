@@ -8,10 +8,11 @@ services:
         "sh",
         "-c",
         #"chmod +x ./wait_for_db.sh && dos2unix ./wait_for_db.sh && ./wait_for_db.sh db:5432 -- uvicorn server:app --host ${SERVER_HOST:-0.0.0.0} --port ${SERVER_PORT:-9500}"
-        "chmod +x ./wait_for_db.sh && ./wait_for_db.sh db:${POSTGRES_PORT:-5432} -- uvicorn server:app --host ${SERVER_HOST:-0.0.0.0} --port ${SERVER_PORT:-9501}"
+        "chmod +x ./wait_for_db.sh && ./wait_for_db.sh db:5432 -- uvicorn server:app --host ${SERVER_HOST:-0.0.0.0} --port ${SERVER_PORT:-9501}"
       ]
     volumes:
       - ./backend:/app
+      - backend_uploads:/app/uploads
     environment:
       - SERVER_HOST=${SERVER_HOST:-0.0.0.0}
       - SERVER_PORT=${SERVER_PORT:-9501}
@@ -32,7 +33,7 @@ services:
     ports:
       - "${POSTGRES_PORT:-6432}:5432"
     volumes:
-      - ./postgres_data:/var/lib/postgresql/data
+      - postgres_data:/var/lib/postgresql/data
 
   frontend:
     build:
@@ -70,5 +71,6 @@ services:
 
 volumes:
   postgres_data:
+  backend_uploads:
   certbot_certs:
   certbot_webroot:

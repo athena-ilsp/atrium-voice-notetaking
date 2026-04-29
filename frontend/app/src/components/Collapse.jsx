@@ -27,7 +27,7 @@ export default function Collapse({ title, children }) {
       <div
         ref={ref}
         style={{
-          maxHeight: open ? "300px" : "0px",
+          maxHeight: open ? "" : "0px",
         }}
         className="transition-all duration-300 bg-white-100 overflow- scroll overflow-y-auto"
       >

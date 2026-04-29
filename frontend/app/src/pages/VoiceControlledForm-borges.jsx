@@ -273,7 +273,6 @@ export default function VoiceControlledFormBorges() {
     try {
 
       setIsSubmitting(true);
-      await delay(2500);
       let body;
       body = new FormData();
      if(formData.title==null || formData.title.length==0){
@@ -342,15 +341,6 @@ export default function VoiceControlledFormBorges() {
 
       setTimeout(() => {
         navigate('/');
-        // if (isEditMode) {
-        //   // Return to the forms list
-        //   navigate('/');
-        // } else {
-        //   // Clear the form for a new entry
-        //   setFormData({ title: '', description: '' });
-        //   setCursorPositions({ title: 0, description: 0 });
-        //   setSubmitted(false);
-        // }
       }, 2000);
     } catch (err) {
       setSubmitError('Submission failed: ' + err.message);

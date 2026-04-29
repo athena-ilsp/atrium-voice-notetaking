@@ -590,6 +590,21 @@ async def transcribe_audio(file: UploadFile = File(...)):
 ### Export Context Sheets ###
 
 
+def _extract_ner_entities(annotated_json_str: str | None) -> list[dict]:
+    """Extract a flat list of {label, text} dicts from a NER annotation JSON string."""
+    if not annotated_json_str:
+        return []
+    try:
+        data = json.loads(annotated_json_str)
+    except (json.JSONDecodeError, TypeError):
+        return []
+    entities = []
+    for sentence in data.get("sentences", []):
+        for ent in sentence.get("ents", []):
+            entities.append({"label": ent.get("label", ""), "text": ent.get("text", "")})
+    return entities
+
+
 @app.get("/export/")
 async def export_context_sheets(
     sheet_ids: str,
@@ -629,31 +644,38 @@ async def export_context_sheets(
             date_str = sheet.created_at.strftime("%Y-%m-%d") if sheet.created_at else "unknown"
             folder_name = f"{sheet.title}_{date_str}"
 
-            # --- CSV ---
+            # --- CSV with NER annotations ---
+            descr_ents = _extract_ner_entities(sheet.annotated_description)
+            inter_ents = _extract_ner_entities(sheet.annotated_interpretation)
+            num_rows = max(1, len(descr_ents), len(inter_ents))
+
             csv_buffer = BytesIO()
             text_wrapper = io.TextIOWrapper(csv_buffer, encoding="utf-8", newline="")
-            writer = csv.DictWriter(text_wrapper, fieldnames=[
-                "dctermcs:identifier",
-                "dcterms:description",
-                "cidoc-crm:P67i_is_referred_to_by",
-            ])
+            fieldnames = [
+                "ctx number", "Description", "Interpretation",
+                "Ann_Descr_Label", "Ann_Descr_Text",
+                "Ann_Inter_Label", "Ann_Inter_Text",
+            ]
+            writer = csv.DictWriter(text_wrapper, fieldnames=fieldnames)
             writer.writeheader()
-            writer.writerow({
-                "dctermcs:identifier": sheet.title,
-                "dcterms:description": sheet.description,
-                "cidoc-crm:P67i_is_referred_to_by": sheet.interpretation or "",
-            })
+
+            for i in range(num_rows):
+                row = {f: "" for f in fieldnames}
+                if i == 0:
+                    row["ctx number"] = sheet.title
+                    row["Description"] = sheet.description
+                    row["Interpretation"] = sheet.interpretation or ""
+                if i < len(descr_ents):
+                    row["Ann_Descr_Label"] = descr_ents[i]["label"]
+                    row["Ann_Descr_Text"] = descr_ents[i]["text"]
+                if i < len(inter_ents):
+                    row["Ann_Inter_Label"] = inter_ents[i]["label"]
+                    row["Ann_Inter_Text"] = inter_ents[i]["text"]
+                writer.writerow(row)
+
             text_wrapper.flush()
             text_wrapper.detach()
             zf.writestr(f"{folder_name}/{folder_name}.csv", csv_buffer.getvalue())
-
-            # --- NER JSON (combined description + interpretation annotations) ---
-            ner_combined = {
-                "description": json.loads(sheet.annotated_description) if sheet.annotated_description else None,
-                "interpretation": json.loads(sheet.annotated_interpretation) if sheet.annotated_interpretation else None,
-            }
-            ner_json_bytes = json.dumps(ner_combined, ensure_ascii=False, indent=2).encode("utf-8")
-            zf.writestr(f"{folder_name}/{folder_name}_ner.json", ner_json_bytes)
 
             # --- Audio file ---
             if sheet.recording_filename:
