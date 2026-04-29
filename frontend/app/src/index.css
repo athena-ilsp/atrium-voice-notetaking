@@ -3,11 +3,12 @@
 @tailwind utilities;
 
 :root {
-  font-family: system-ui, Avenir, Helvetica, Arial, sans-serif;
+  /*font-family: system-ui, Avenir, Helvetica, Arial, sans-serif;*/
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  
 }
 
 body {
@@ -16,7 +17,7 @@ body {
 }
 a {
   font-weight: 500;
-  color: #989dff;
+  color: #2e99fd;
   text-decoration: inherit;
 }
 a:hover {
@@ -47,13 +48,31 @@ button:focus-visible {
   outline: 4px auto -webkit-focus-ring-color;
 }
 
+.mic {
+  border-radius: 8px;
+  border: 2px solid #209158;
+  padding: 0.6em 1.2em;
+  font-size: 1em;
+  font-weight: 500;
+  font-family: inherit;
+  cursor: pointer;
+}
+.mic:hover {
+  background-color: #209158;
+  outline:  0px solid #209158;
+}
+.mic:focus,
+.mic:focus-visible {
+  outline: 0px solid #209158;
+}
+
 @media (prefers-color-scheme: light) {
   :root {
     color: #213547;
     background-color: #ffffff;
   }
   a:hover {
-    color: #747bff;
+    color: #8d90be;
   }
   /* button {
     background-color: #f9f9f9;

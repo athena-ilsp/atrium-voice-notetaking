@@ -9,7 +9,7 @@ import { useRegisterUnsavedChanges } from "../components/NavLinkWithWarning";
 //import { useAudioRecorder } from "../hooks/useAudioRecorder";
 import { useAudioRecorder } from "../hooks/useAudioRecorder1";
 import { v4 as uuidv4 } from "uuid";
-import { Mic, MicOff, Play, Pause, RotateCcw, Volume2, Headphones } from 'lucide-react';
+import { Mic, MicOff, Play, Pause, RotateCcw, Volume2, Headphones,Save,CircleX,Trash2    } from 'lucide-react';
 import { useBlocker } from '../hooks/useBlocker';
 import { Loader } from 'lucide-react';  // Import Loader icon
 import { Switch } from '@headlessui/react';
@@ -58,7 +58,8 @@ export default function VoiceControlledFormBorges() {
   const { user, logout } = useAuth();
   const { id } = useParams(); // Get the form ID from URL parameters
 
-
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const delay = (ms) => new Promise((res) => setTimeout(res, ms));
    
 
   const checkMicPermission = async () => {
@@ -270,6 +271,9 @@ export default function VoiceControlledFormBorges() {
     setSubmitError('');
     const apiBase = import.meta.env.VITE_API_BASE_URL || 'http://localhost:9500';
     try {
+
+      setIsSubmitting(true);
+      await delay(2500);
       let body;
       body = new FormData();
      if(formData.title==null || formData.title.length==0){
@@ -350,6 +354,8 @@ export default function VoiceControlledFormBorges() {
       }, 2000);
     } catch (err) {
       setSubmitError('Submission failed: ' + err.message);
+    } finally{
+      setIsSubmitting(false);
     }
   }, [formData, audioURL, isRecording, stopRecording, getAudioBlob, isEditMode, id, navigate]);
 
@@ -598,16 +604,20 @@ export default function VoiceControlledFormBorges() {
                 type="text"
                 value={formData[field]}
                 onChange={(e) => handleInputChange(e, field)}
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 "
               />
             </div>
           ))}
-          <button
-            type="submit"
-            className="bg-blue-500 text-white px-4 py-2 rounded-md hover:bg-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-500 mr-2"
-          >
-            Submit
-          </button>
+  
+           <button type="submit" disabled={isSubmitting}
+            className="bg-blue-500 text-white 
+              px-4 py-2 rounded-md hover:bg-blue-600 
+              focus:outline-none 
+              focus:ring-2 
+              focus:ring-blue-500 mr-2"
+            >
+              {isSubmitting ? "Submitting..." : "Submit"}
+            </button>
         </form>
       </div>
     );
@@ -615,14 +625,15 @@ export default function VoiceControlledFormBorges() {
 
   return (
     <div className="container mx-auto px-4 py-8 max-w-2xl">
-      <h2 className="text-3xl font-bold mb-6 text-center">        
+      <h2 className="text-xl font-semibold mb-6">        
 
         {isEditMode ? 'Edit Context Sheet' : 'New Context Sheet'}
       </h2>
       
       {errorMessage && (
         <div className="bg-red-500 rounded py-2 px-2 mb-2 text-white">
-          {errorMessage}{micStatus}
+          {errorMessage}
+          {/* {micStatus} */}
         </div>
       )}
 
@@ -652,19 +663,31 @@ export default function VoiceControlledFormBorges() {
       {(!isEditMode || (isEditMode && canEdit)) && (
         <>
           {/* Listening toggle button with mic icon */}
-          <div className="flex flex-wrap gap-2 mb-4 items-center justify-center">
-            <button
+          <div className="flex flex-wrap gap-2 mb-2 items-center justify-center">
+            {/* <button
               type="button"
               onClick={handleListeningToggle}
               disabled={isStopping}
-              className={`w-16 h-16 flex items-center justify-center rounded-full p-0 focus:outline-none focus:ring-2 transition-colors duration-200 ${listening ? 'bg-green-600 text-white' : 'bg-gray-300 text-gray-700 hover:bg-gray-400'
+              className={`w-12 h-12 flex items-center justify-center rounded-full p-0 focus:outline-none focus:ring-2 transition-colors duration-200 ${listening ? 'bg-green-600 text-white' : 'bg-gray-300 text-gray-700 hover:bg-gray-400'
                 } ${isStopping ? 'opacity-50 cursor-not-allowed' : ''}`}
               aria-pressed={listening}
               aria-label={listening ? 'Stop Listening' : 'Start Listening'}
             >
-              <Mic size={46} />             
-            </button>
-            
+              <Mic size={24} />             
+            </button> */}
+            <span className="text-md">Press the microphone to start recording</span>
+            <button
+                type="button"
+                onClick={handleListeningToggle}
+                disabled={isStopping}
+                className={`relative flex items-center justify-center w-16 h-16 rounded-full text-white shadow-lg transition-all duration-300 
+                            ${listening ? 'bg-green-100 text-green-700 hover:bg-green-200 hover:text-green-800' : 'bg-green-500 hover:bg-green-600'} 
+                            ${isStopping ? 'btn-icon-disabled' : 'hover:scale-[1.05] active:scale-[0.95]'}`}
+                aria-pressed={listening}
+                aria-label={listening ? 'Stop Listening' : 'Start Listening'}
+              >
+                <Mic size={24} />
+            </button> 
            
             {warning && (
                  <div className={`bg-red-${warningBg?100:500} rounded py-2 px-2 mb-2 text-${warningBg?'black':'white'}`}>
@@ -678,25 +701,54 @@ export default function VoiceControlledFormBorges() {
         </>
       )}
       {(!isEditMode || (isEditMode && canEdit)) && (
-        <div className="mt-6 py-2 rounded-lg">
+        <div className="mt-4 pb-2 rounded-lg">
           <p className="font-medium hidden">Current field: <span className="text-blue-600">{focusedField}</span></p>
           <p className="font-medium hidden">Cursor position: <span className="text-blue-600">{cursorPositions[focusedField]}</span></p>
           <p className="mt-2 hidden"><strong>Transcript:</strong> <span className="italic">{transcript}</span></p>
+          <div className="my-4 w-full max-w-md md:max-w-lg lg:max-w-xl mx-auto 
+            bg-blue-50 border border-blue-200 rounded-lg p-5">
+            <p className="text-sm font-medium text-gray-900 mb-3">
+              Voice Commands
+            </p>
 
-          <div className="mt-4 bg-yellow-50 p-3 rounded-md border border-yellow-200">
-            <p className="text-sm text-gray-700 font-medium">Voice Commands:</p>
-            <ul className="list-none pl-5 text-sm text-gray-600 mt-1">
-              <li>"next input" - Move to the next input</li>
-              <li>"previous input" - Move to the previous input</li>
-              <li>"clear input" - Clear the current field</li>
-              <li>"submit form" or "submit input" - Submit the form</li>
-            </ul>
+            <ol className="space-y-2 text-sm text-gray-700">
+              <li className="flex gap-2">
+                <span className="text-gray-400">•</span>
+                <span>"next input" - Move to the next input</span>
+              </li>
+              <li className="flex gap-2">
+                <span className="text-gray-400">•</span>
+                <span>"previous input" - Move to the previous input</span>
+              </li>
+              <li className="flex gap-2">
+                <span className="text-gray-400">•</span>
+                <span>"clear input" - Clear the current field</span>
+              </li>
+              <li className="flex gap-2">
+                <span className="text-gray-400">•</span>
+                <span>"submit form" or "submit input" - Submit the form</span>
+              </li>
+            </ol>
           </div>
-        </div>
+
+            {/* <div className="my-4 w-full max-w-md md:max-w-lg lg:max-w-xl mx-auto 
+                bg-yellow-50 border border-yellow-100 rounded-xl
+                p-5 shadow-lg ">
+                <p className="text-sm font-semibold text-yellow-900 mb-2">
+                  Voice Commands:
+                </p>
+                <ul className="list-none pl-5 text-sm text-yellow-800 space-y-1">
+                  <li>"next input" - Move to the next input</li>
+                  <li>"previous input" - Move to the previous input</li>
+                  <li>"clear input" - Clear the current field</li>
+                  <li>"submit form" or "submit input" - Submit the form</li>
+                </ul>
+              </div> */}
+         </div> 
       )}
 
-      <form onSubmit={handleSubmit} className="bg-white shadow-md rounded-lg p-6 mb-6">
-        <div className="mb-4">
+      <form onSubmit={handleSubmit} className="bg-white shadow-md rounded-lg p-6 mb-2">
+        <div className="mb-2">
           <label
             htmlFor="title"
             className={`block text-gray-700 mb-2 ${focusedField === 'title' ? 'font-bold text-blue-600' : ''}`}
@@ -716,7 +768,7 @@ export default function VoiceControlledFormBorges() {
             onClick={(e) => handleCursorPosition(e, 'title')}
             disabled={isEditMode && !canEdit} // Disable if in view-only mode
             className={`w-full px-3 py-2 border ${focusedField === 'title'
-                ? 'border-blue-500 ring-2 ring-blue-200'
+                ? 'border border-slate-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-300'
                 : 'border-gray-300'
               } rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 ${isEditMode && !canEdit ? 'bg-gray-100' : ''
               } `}  //${listening ? 'pointer-events-none' : ''} 
@@ -743,7 +795,7 @@ export default function VoiceControlledFormBorges() {
             disabled={isEditMode && !canEdit} // Disable if in view-only mode
             rows={6}
             className={`w-full px-3 py-2 border ${focusedField === 'description'
-                ? 'border-blue-500 ring-2 ring-blue-200'
+                ? 'border border-slate-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-300'
                 : 'border-gray-300'
               } rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 ${isEditMode && !canEdit ? 'bg-gray-100' : ''
               } `}  //${listening ? 'pointer-events-none' : ''} 
@@ -783,7 +835,7 @@ export default function VoiceControlledFormBorges() {
             disabled={isEditMode && !canEdit} // Disable if in view-only mode
             rows={6}
             className={`w-full px-3 py-2 border ${focusedField === 'interpretation'
-                ? 'border-blue-500 ring-2 ring-blue-200'
+                ? 'border border-slate-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-300'
                 : 'border-gray-300'
               } rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 ${isEditMode && !canEdit ? 'bg-gray-100' : ''
               } `}  //${listening ? 'pointer-events-none' : ''} 
@@ -805,29 +857,42 @@ export default function VoiceControlledFormBorges() {
         </div>
         )}
 
-            <button
-                type="button"
-                onClick={() => navigate('/')}
-                className="bg-gray-500 text-white px-4 py-2 rounded-md hover:bg-gray-600 focus:outline-none focus:ring-2 focus:ring-gray-500 mr-2"
-              >
-                Cancel
-            </button>
+        {/* Here starts the buttons area */}
+        <div className="mt-10">
+          <button
+              type="button"
+              onClick={() => navigate('/')}
+              className="ml-2 bg-white text-gray-800 font-bold rounded border-b-2 border-b-yellow-500 hover:border-yellow-600 
+              hover:bg-yellow-500 hover:text-white shadow-md py-2 px-6 inline-flex items-center mb-4">
+             <span class="mr-2">Cancel</span>
+            <CircleX size="18"/>
+          </button>
+          <button
+            type="submit"
+            disabled={isSubmitting || (isEditMode && !canEdit)}
+            className={`mx-2 mb-2 bg-white text-gray-800 font-bold rounded border-b-2 border-b-green-500 hover:border-green-600 hover:bg-green-500 hover:text-white shadow-md py-2 px-6 inline-flex items-center">
+              ${
+                isSubmitting || (isEditMode && !canEdit)
+                  ? 'opacity-50 cursor-not-allowed'
+                  : 'hover:bg-blue-600'
+              }`}
+          >
+             <span class="flex items-center ">{isSubmitting? 'Submitting...': isEditMode ? 'Save': 'Submit'} <Save size="18" className="mx-2" /> </span>
+          </button>
 
-            <button
-                type="submit"
-                disabled={isEditMode && !canEdit} // Disable if in view-only mode
-                className={`bg-blue-500 text-white px-4 py-2 rounded-md hover:bg-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-500 mr-2 ${isEditMode && !canEdit ? 'opacity-50 cursor-not-allowed' : ''
-                  }`}
-              >
-                {isEditMode ? 'Update' : 'Submit'}
-            </button>
-       
         {submitted && (
-          <div className="mb-6 bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded relative" role="alert">
+          <div className="ml-2 mb-6 bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded relative" role="alert">
             <strong className="font-bold">Success!</strong>
             <span className="block sm:inline"> Your form has been {isEditMode ? 'updated' : 'submitted'} successfully.</span>
           </div>
         )}
+       {isSubmitting && (
+            <p style={{ marginTop: "10px" }}>
+              Please wait, we’re processing your request...
+            </p>
+          )}
+
+         
         {isEditMode && (
           <>
             {/* <button
@@ -862,19 +927,22 @@ export default function VoiceControlledFormBorges() {
                     alert('Failed to delete. Please try again.');
                   }
                 }}
-                className="bg-red-500 text-white px-4 py-2 rounded-md hover:bg-red-600 focus:outline-none focus:ring-2 focus:ring-red-500 mr-2"
+                className="bg-white text-gray-800 font-bold rounded border-b-2 border-b-red-500 hover:border-red-600 
+                hover:bg-red-500 hover:text-white shadow-md py-2 px-6 inline-flex items-center mb-4"
               >
-                Delete
+                <span class="mr-2">Delete</span>
+                <Trash2 size="18"/>
               </button>
             )}
             <Export ids={id} />
           </>
         )}
+        </div>
       </form>
 
-      {/* Add the audio playback section */}
+      {/* Add the audio playback section */ }
       {isEditMode && existingRecordingUrl && (
-        <div className="mt-4 p-4 bg-gray-50 rounded-lg border border-gray-200 mb-6">
+        <div className="bg-white shadow-md rounded-lg p-6 mb-6 mt-6">
           <h3 className="text-lg font-medium text-gray-800 mb-2">Existing Recording</h3>
           <p className="text-sm text-gray-600 mb-2">
             {canEdit
@@ -883,43 +951,42 @@ export default function VoiceControlledFormBorges() {
           </p>
           {canEdit ? (
             <>
-            <audio
-              controls
-              src={existingRecordingUrl}
-              className="w-full"
-              controlsList="nodownload"
-              onError={(e) => {
-                console.error("Audio playback error:", e);
-                // setSubmitError("Failed to load the audio recording. Please try refreshing the page.");
-              }}
-            />
-
-            <a href={existingRecordingUrl}                
-              download
-             className="mt-2 bg-gray-100 border border-gray-300 text-black px-3 py-1 rounded text-sm shadow-sm hover:bg-gray-200 inline-flex items-center gap-1"
-            >
-              ⬇️ Download Audio
-
-            </a>
+              <div className="w-full max-w-auto rounded-xl border border-gray-200 bg-white shadow-sm p-4 flex items-center gap-4">
+                {/* Icon / Visual */}
+                <div className="w-10 h-10 flex items-center justify-center rounded-full bg-gray-100 text-green-600"><Headphones size="20"/></div>
+                <audio
+                  controls
+                  src={existingRecordingUrl}
+                  className="w-full accent-green-500"
+                  controlsList="nodownload"
+                  onError={(e) => {
+                    console.error("Audio playback error:", e);
+                    // setSubmitError("Failed to load the audio recording. Please try refreshing the page.");
+                  }}
+                />
+              </div>
+              <a href={existingRecordingUrl}                
+                download
+              //  className="mt-2 bg-gray-100 border border-gray-300 text-black px-3 py-1 rounded text-sm shadow-sm hover:bg-gray-200 inline-flex items-center gap-1"
+              className="mt-2 bg-white text-gray-800 font-bold rounded border-b-2 border-b-blue-500 hover:border-blue-600 
+                  hover:bg-blue-500 hover:text-white shadow-md py-2 px-6 inline-flex items-center mb-4">Download Audio</a>
             </>
 
-          ) : (
-            <div className="bg-gray-200 p-3 rounded text-center text-gray-600">
-              Audio playback restricted to the creator
-            </div>
-          )}
-        </div>
+            ) : (
+              <div className="bg-gray-200 p-3 rounded text-center text-gray-600">
+                Audio playback restricted to the creator
+              </div>
+            )}
+          </div>
       )}
-
-
 
       {/* Show current recording playback if available */}
       {audioURL && (
-        <div className="mt-4">
-          <p className="text-sm font-medium text-gray-600 mb-1">Current Recording:</p>
-          <audio controls src={audioURL} className="w-full" />
+        <div className="w-full max-w-auto rounded-xl border border-gray-200 bg-white shadow-sm p-4 gap-4 ">
+          <p className="text-md font-medium text-gray-600 mb-1">Current Recording:</p>
+          <audio controls src={audioURL} className="w-full accent-green-500" />
         </div>
-      )}
+       )} 
 
        <ConfirmModal />
     </div>

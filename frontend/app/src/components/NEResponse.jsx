@@ -22,12 +22,12 @@ export default function NEResponse({text,entities,palette}){
     elements.push(
       <span
         key={`entity-${i}`}
-        className="inline-block px-2 py-1 rounded"
+        className="inline-block px-2 py-0 rounded"
         style={{
           backgroundColor: palette[entity.label] || "#ddd",
         }}
       >
-        {text.slice(entity.start, entity.end)} <span className='text-[10px] font-bold'>{entity.label}</span>
+        {text.slice(entity.start, entity.end)} <span className='text-[0.8rem] leading-none' style={{fontWeight:"800"}}>{entity.label}</span>
       </span>
     );
 

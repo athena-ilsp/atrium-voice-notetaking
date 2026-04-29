@@ -22,7 +22,7 @@ import './App.css';
 function HomePage({isInfoOpen}) {
     return (
         <div className="container mx-auto px-4 py-8">
-            <h1 className="text-3xl font-bold mb-6">Atrium Voice Notetaking</h1>
+            <h1 className="text-2xl font-semibold mb-6 block lg:hidden">Atrium Voice Notetaking</h1>
 
             <div className="mb-10">
                 <FormSubmissionsTable isInfoOpen={isInfoOpen}/>
@@ -40,10 +40,11 @@ function App() {
         <AuthProvider>
             <FormProvider>
                 <UnsavedChangesProvider>
-                    <div className="flex flex-col min-h-screen bg-gray-50">
+                    <div className="flex flex-col min-h-screen bg-gray-50 border">
                         {/* Header */}
                         <Header isInfoOpen={isInfoOpen}
                                 setIsInfoOpen={setIsInfoOpen}/>
+                                  
                        
                         {/* Wake Lock Status (fixed overlay) */}
                         <div className="fixed bottom-0 right-0 m-2 z-50 text-xs text-gray-600 bg-white bg-opacity-80 px-2 py-1 rounded shadow">
@@ -53,64 +54,66 @@ function App() {
                         </div>
 
                         {/* Main content area (grows to fill available space) */}
-                        <main className="flex-grow pt-10 pb-8">
-                            <Routes>
-                                <Route path="/login" element={<LoginPage />} />
-                                <Route path="/register" element={<RegisterPage />} />
-                                <Route path="/about" element={<AboutPage />} />
+                        <main className="flex-grow pt-8 mt-12 pb-6">
+                             <div className="max-w-5xl mx-auto px-6 border bg-gray-100 bg-opacity-80 min-h-[80vh]">
+                                <Routes>
+                                    <Route path="/login" element={<LoginPage />} />
+                                    <Route path="/register" element={<RegisterPage />} />
+                                    <Route path="/about" element={<AboutPage />} />
 
-                                <Route path="/" element={
-                                    <ProtectedRoute>
-                                        <HomePage isInfoOpen={isInfoOpen}/>
-                                    </ProtectedRoute>
-                                } />
+                                    <Route path="/" element={
+                                        <ProtectedRoute>
+                                            <HomePage isInfoOpen={isInfoOpen}/>
+                                        </ProtectedRoute>
+                                    } />
 
-                                <Route path="/terms" element={<TermsOfUse />} />
+                                    <Route path="/terms" element={<TermsOfUse />} />
 
-                                {/* <Route path="/form" element={
-                    <ProtectedRoute>
-                      <FormPage />
-                    </ProtectedRoute>
-                  } /> */}
+                                    {/* <Route path="/form" element={
+                                        <ProtectedRoute>
+                                        <FormPage />
+                                        </ProtectedRoute>
+                                    } /> */}
 
-                                {/* Original VoiceControlledForm routes - commented out */}
-                                {/* <Route path="/voice-form" element={
-                                    <ProtectedRoute>
-                                        <VoiceControlledForm />
-                                    </ProtectedRoute>
-                                } />
+                                    {/* Original VoiceControlledForm routes - commented out */}
+                                    {/* <Route path="/voice-form" element={
+                                        <ProtectedRoute>
+                                            <VoiceControlledForm />
+                                        </ProtectedRoute>
+                                    } />
 
-                                <Route path="/voice-form/:id" element={
-                                    <ProtectedRoute>
-                                        <VoiceControlledForm />
-                                    </ProtectedRoute>
-                                } /> */}
+                                    <Route path="/voice-form/:id" element={
+                                        <ProtectedRoute>
+                                            <VoiceControlledForm />
+                                        </ProtectedRoute>
+                                    } /> */}
 
-                                {/* VoiceControlledFormBorges routes - using Borges ASR service */}
-                                <Route path="/voice-form" element={
-                                    <ProtectedRoute>
-                                        <VoiceControlledFormBorges />
-                                    </ProtectedRoute>
-                                } />
+                                    {/* VoiceControlledFormBorges routes - using Borges ASR service */}
+                                    <Route path="/voice-form" element={
+                                        <ProtectedRoute>
+                                            <VoiceControlledFormBorges />
+                                        </ProtectedRoute>
+                                    } />
 
-                                <Route path="/voice-form/:id" element={
-                                    <ProtectedRoute>
-                                        <VoiceControlledFormBorges />
-                                    </ProtectedRoute>
-                                } />
+                                    <Route path="/voice-form/:id" element={
+                                        <ProtectedRoute>
+                                            <VoiceControlledFormBorges />
+                                        </ProtectedRoute>
+                                    } />
 
-                                <Route path="/asr-test" element={
-                                    <ProtectedRoute>
-                                        <ASRTestPage />
-                                    </ProtectedRoute>
-                                } />
+                                    <Route path="/asr-test" element={
+                                        <ProtectedRoute>
+                                            <ASRTestPage />
+                                        </ProtectedRoute>
+                                    } />
 
-                                <Route path="/asr-test-original" element={
-                                    <ProtectedRoute>
-                                        <ASRTestOriginalPage />
-                                    </ProtectedRoute>
-                                } />
-                            </Routes>
+                                    <Route path="/asr-test-original" element={
+                                        <ProtectedRoute>
+                                            <ASRTestOriginalPage />
+                                        </ProtectedRoute>
+                                    } />
+                                </Routes>  
+                            </div>                        
                         </main>
                         <Footer />
                     </div>
