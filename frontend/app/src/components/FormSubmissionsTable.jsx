@@ -122,20 +122,21 @@ const selectedIds=selectedRows.join(',');
       },
       {
         id:'annotation',
-        accessorKey: 'Annotation exists',
+        accessorKey: 'annotation_state',
         header: 'Annotation',
         cell: (info) => {
-          const hasAnnotation = !!info.getValue();
-          if (!hasAnnotation) return <Tooltip text="Annotation not exists"><OctagonAlert size="20" color='#d42c35'/></Tooltip>;
-          return(
+          const state = info.getValue();
+          if (state === 0) return <Tooltip text="NER not run yet"><OctagonAlert size="20" color='#d42c35'/></Tooltip>;
+          if (state === 1) return <Tooltip text="NER ran – no entities found"><OctagonAlert size="20" color='#e8a020'/></Tooltip>;
+          return (
             <div className="relative group inline-flex text-center">
-              <Tooltip text="Annotation exists">
+              <Tooltip text="Entities found">
                 <CircleCheck color="#35b135" />
-              </Tooltip>              
+              </Tooltip>
             </div>
-          )
+          );
         },
-        size: 300,
+        size: 140,
         meta: { hideOnMobile: true },
       },
       // {

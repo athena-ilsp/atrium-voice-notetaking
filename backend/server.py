@@ -396,14 +396,23 @@ async def create_context_sheet(
     return {"msg": "Context sheet created", "id": new_sheet.id}
 
 
+def _annotation_state(annotated_description: str | None, annotated_interpretation: str | None) -> int:
+    """Return annotation state without parsing JSON.
+    0 = NER not run (both fields empty)
+    1 = NER ran but no entities found
+    2 = NER ran and entities found
+    """
+    if not annotated_description and not annotated_interpretation:
+        return 0
+    combined = (annotated_description or "") + (annotated_interpretation or "")
+    return 2 if '"label"' in combined else 1
+
+
 @app.get("/context-sheets/")
 async def get_context_sheets(
     user: User = Depends(get_current_user), db: Session = Depends(get_db)
 ):
-    # Get all context sheets
     sheets = db.query(ContextSheet).all()
-    
-    # Add a can_edit flag to each sheet
     result = []
     for sheet in sheets:
         result.append({
@@ -415,7 +424,8 @@ async def get_context_sheets(
             "recording_filename": sheet.recording_filename,
             "created_by": sheet.created_by,
             "created_at": sheet.created_at,
-            "can_edit": sheet.created_by == user.id
+            "can_edit": sheet.created_by == user.id,
+            "annotation_state": _annotation_state(sheet.annotated_description, sheet.annotated_interpretation),
         })
     
     return result
@@ -696,6 +706,50 @@ async def export_context_sheets(
         zip_buffer,
         media_type="application/zip",
         headers={"Content-Disposition": f'attachment; filename="{zip_filename}"'},
+    )
+
+
+@app.get("/export-all/")
+async def export_all_context_sheets(
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    sheets = db.query(ContextSheet).all()
+
+    if not sheets:
+        raise HTTPException(status_code=404, detail="No context sheets found")
+
+    zip_buffer = BytesIO()
+    with zipfile.ZipFile(zip_buffer, "w", zipfile.ZIP_DEFLATED) as zf:
+        for sheet in sheets:
+            date_str = sheet.created_at.strftime("%Y-%m-%d") if sheet.created_at else "unknown"
+            folder_name = f"{sheet.title}_{date_str}"
+
+            csv_buffer = BytesIO()
+            text_wrapper = io.TextIOWrapper(csv_buffer, encoding="utf-8", newline="")
+            fieldnames = ["ctx number", "Description", "Interpretation"]
+            writer = csv.DictWriter(text_wrapper, fieldnames=fieldnames)
+            writer.writeheader()
+            writer.writerow({
+                "ctx number": sheet.title,
+                "Description": sheet.description,
+                "Interpretation": sheet.interpretation or "",
+            })
+            text_wrapper.flush()
+            text_wrapper.detach()
+            zf.writestr(f"{folder_name}/{folder_name}.csv", csv_buffer.getvalue())
+
+            if sheet.recording_filename:
+                audio_path = os.path.join("uploads", sheet.recording_filename)
+                if os.path.exists(audio_path):
+                    zf.write(audio_path, f"{folder_name}/{sheet.recording_filename}")
+
+    zip_buffer.seek(0)
+
+    return StreamingResponse(
+        zip_buffer,
+        media_type="application/zip",
+        headers={"Content-Disposition": 'attachment; filename="context_sheets_export_all.zip"'},
     )
 
 
