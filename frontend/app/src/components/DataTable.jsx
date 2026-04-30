@@ -8,6 +8,7 @@ import {
   flexRender,
 } from '@tanstack/react-table';
 import { useIsMobile } from "../hooks/useIsMobile.js";
+import { ChevronUp, ChevronDown } from 'lucide-react';
 
 export default function DataTable({ data, columns, onRowClick, initialSorting = [] }) {
   const [sorting, setSorting] = useState(initialSorting);
@@ -114,8 +115,8 @@ export default function DataTable({ data, columns, onRowClick, initialSorting = 
                       )}
                       {/* Sort Direction Indicator */}
                       <span>
-                        {header.column.getIsSorted() === 'asc' ? ' 🔼' :
-                          header.column.getIsSorted() === 'desc' ? ' 🔽' : ''}
+                        {header.column.getIsSorted() === 'asc' ? <ChevronUp size={14} className="inline ml-1" /> :
+                          header.column.getIsSorted() === 'desc' ? <ChevronDown size={14} className="inline ml-1" /> : ''}
                       </span>
                     </div>
                   </th>
