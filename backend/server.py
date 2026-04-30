@@ -8,7 +8,7 @@ import uuid
 import zipfile
 from datetime import datetime, timedelta, timezone
 from io import BytesIO
-from typing import List
+from typing import List, Optional
 
 import jwt
 import requests
@@ -62,8 +62,8 @@ class User(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     username = Column(String, unique=True, index=True)
-    full_name = Column(String)
-    email = Column(String, unique=True, index=True)
+    email = Column(String, unique=True, index=True, nullable=True)
+    native_language = Column(String, nullable=True)
     hashed_password = Column(String)
 
 
@@ -190,8 +190,8 @@ def get_current_user(
 class UserCreate(BaseModel):
     username: str
     password: str
-    full_name: str
-    email: str
+    email: Optional[str] = None
+    selectedLanguage: Optional[str] = None
 
 
 @app.post("/register")
@@ -200,15 +200,16 @@ async def register(user: UserCreate, db: Session = Depends(get_db)):
     if existing_user:
         raise HTTPException(status_code=400, detail="Username already taken")
 
-    email_exists = db.query(User).filter(User.email == user.email).first()
-    if email_exists:
-        raise HTTPException(status_code=400, detail="Email already registered")
+    if user.email:
+        email_exists = db.query(User).filter(User.email == user.email).first()
+        if email_exists:
+            raise HTTPException(status_code=400, detail="Email already registered")
 
     hashed_password = get_password_hash(user.password)
     new_user = User(
         username=user.username,
-        full_name=user.full_name,
-        email=user.email,
+        email=user.email or None,
+        native_language=user.selectedLanguage,
         hashed_password=hashed_password,
     )
     db.add(new_user)
@@ -235,8 +236,8 @@ async def login(
         "user_info": {
             "id": user.id,
             "username": user.username,
-            "full_name": user.full_name,
             "email": user.email,
+            "native_language": user.native_language,
         },
     }
 
@@ -256,8 +257,8 @@ async def refresh_token(
         "user_info": {
             "id": user.id,
             "username": user.username,
-            "full_name": user.full_name,
             "email": user.email,
+            "native_language": user.native_language,
         },
     }
 
