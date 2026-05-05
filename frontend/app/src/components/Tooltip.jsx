@@ -4,7 +4,7 @@ export default function Tooltip({ children, text, position = "top" }) {
   const [visible, setVisible] = useState(false);
 
   const baseStyles =
-    "absolute z-10 px-3 py-2 text-sm font-medium text-white bg-black rounded shadow transition-opacity duration-200";
+    "absolute px-3 py-2 text-sm font-medium text-white bg-black rounded shadow transition-opacity duration-200";
 
   const positions = {
     top: "bottom-full left-1/2 -translate-x-1/2 mb-2",
