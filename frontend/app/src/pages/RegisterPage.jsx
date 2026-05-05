@@ -86,8 +86,8 @@ function RegisterPage() {
               id="username"
               value={username}
               onChange={(e) => setUsername(e.target.value)}
-              className="w-full px-3 py-2 border border-gray-300 rounded-md bg-blue-500 bg-opacity-0 
-              focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-blue-500 bg-opacity-0 text-sm "
+              className="w-full px-3 py-2 border border-gray-300 rounded-md  
+              focus:outline-none focus:ring-2 focus:ring-blue-500 bg-opacity-0 text-sm "
               placeholder="Username (required)"
             />
           </div>
