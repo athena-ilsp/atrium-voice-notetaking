@@ -89,7 +89,7 @@ const LanguageDropdown = ({ value, onChange }) => {
             name="languages" 
             value={value}
             onChange={(e) => onChange(e.target.value)}
-            className="form-select shadow appearance-none border border border-gray-300 rounded-md w-full py-2 px-3 text-gray-700 leading text-sm">
+            className="form-select shadow appearance-none border border-gray-300 rounded-md w-full py-2 px-3 text-gray-700 leading text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
             {languages.map((lang) => (
                 <option key={lang.value}  value={lang.value}>
                     {lang.label}

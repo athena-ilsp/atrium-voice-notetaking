@@ -616,6 +616,19 @@ def _extract_ner_entities(annotated_json_str: str | None) -> list[dict]:
     return entities
 
 
+def _sanitize_path_component(value: str | None, placeholder: str = "untitled") -> str:
+    """Return a filesystem-safe path component with a non-empty fallback."""
+    if value is None:
+        return placeholder
+
+    # Remove invalid Windows filename chars and control chars.
+    sanitized = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "", value)
+    # Collapse whitespace and trim trailing dots/spaces (invalid on Windows paths).
+    sanitized = re.sub(r"\s+", " ", sanitized).strip().rstrip(". ")
+
+    return sanitized or placeholder
+
+
 @app.get("/export/")
 async def export_context_sheets(
     sheet_ids: str,
@@ -653,7 +666,8 @@ async def export_context_sheets(
     with zipfile.ZipFile(zip_buffer, "w", zipfile.ZIP_DEFLATED) as zf:
         for sheet in sheets:
             date_str = sheet.created_at.strftime("%Y-%m-%d") if sheet.created_at else "unknown"
-            folder_name = f"{sheet.title}_{date_str}"
+            safe_title = _sanitize_path_component(sheet.title)
+            folder_name = f"{safe_title}_{date_str}"
 
             # --- CSV with NER annotations ---
             descr_ents = _extract_ner_entities(sheet.annotated_description)
@@ -698,7 +712,8 @@ async def export_context_sheets(
 
     if len(sheets) == 1:
         date_str = sheets[0].created_at.strftime("%Y-%m-%d") if sheets[0].created_at else "unknown"
-        zip_filename = f"{sheets[0].title}_{date_str}.zip"
+        safe_title = _sanitize_path_component(sheets[0].title)
+        zip_filename = f"{safe_title}_{date_str}.zip"
     else:
         zip_filename = "context_sheets_export.zip"
 
@@ -723,7 +738,8 @@ async def export_all_context_sheets(
     with zipfile.ZipFile(zip_buffer, "w", zipfile.ZIP_DEFLATED) as zf:
         for sheet in sheets:
             date_str = sheet.created_at.strftime("%Y-%m-%d") if sheet.created_at else "unknown"
-            folder_name = f"{sheet.title}_{date_str}"
+            safe_title = _sanitize_path_component(sheet.title)
+            folder_name = f"{safe_title}_{date_str}"
 
             csv_buffer = BytesIO()
             text_wrapper = io.TextIOWrapper(csv_buffer, encoding="utf-8", newline="")

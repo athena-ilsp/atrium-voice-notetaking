@@ -96,7 +96,7 @@ export default function DataTable({ data, columns, onRowClick, initialSorting = 
         ))}
       </div>
 
-      <div className="overflow-x-auto overflow-y-hidden rounded-lg border border-gray-200 shadow-md">
+      <div className="rounded-lg border border-gray-200 shadow-md">
         <table className="w-full border-collapse bg-white text-center text-sm text-gray-500">
           <thead className="bg-slate-100 text-slate-700">
             {table.getHeaderGroups().map((headerGroup) => (

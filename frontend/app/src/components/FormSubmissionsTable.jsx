@@ -126,11 +126,11 @@ const selectedIds=selectedRows.join(',');
         header: 'Annotation',
         cell: (info) => {
           const state = info.getValue();
-          if (state === 0) return <Tooltip text="NER not run yet"><OctagonAlert size="20" color='#d42c35'/></Tooltip>;
-          if (state === 1) return <Tooltip text="NER ran – no entities found"><OctagonAlert size="20" color='#e8a020'/></Tooltip>;
+          if (state === 0) return <Tooltip text="NER not finished yet"><OctagonAlert size="20" color='#d42c35'/></Tooltip>;
+          if (state === 1) return <Tooltip text="NLP annotation not available"><OctagonAlert size="20" color='#e8a020'/></Tooltip>;
           return (
             <div className="relative group inline-flex text-center">
-              <Tooltip text="Entities found">
+              <Tooltip text="NLP annotation available">
                 <CircleCheck color="#35b135" />
               </Tooltip>
             </div>
