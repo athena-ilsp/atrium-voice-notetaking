@@ -28,7 +28,7 @@ backend/*.pyd
 backend/.mypy_cache/
 backend/.pytest_cache/
 backend/.ruff_cache/
-backend/uploads/
+uploads/
 backend/exports/
 
 # VS Code settings

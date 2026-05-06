@@ -88,11 +88,14 @@ For detailed deployment instructions, see [DEPLOYMENT.md](DEPLOYMENT.md).
 ```bash
 voice-note-taking-app/
 ├── setup.sh                           # Interactive setup script
+├── backup-restore.sh                  # Database and file backup/restore utility
 ├── docker-compose.yml                 # Multi-container configuration
+├── .env                               # Environment configuration
 ├── scripts/
 │   ├── ssl-setup-containerized.sh     # Containerized SSL automation (recommended)
 │   ├── ssl-setup.sh                   # Manual certificate management
-│   └── check-ports.sh                 # Port availability checker with smart suggestions
+│   ├── check-ports.sh                 # Port availability checker with smart suggestions
+│   └── port-helper.sh                 # Port conflict resolution helper
 ├── frontend/
 │   ├── Dockerfile                     # Multi-stage React build
 │   ├── nginx.conf / nginx-ssl.conf    # Web server configurations
@@ -100,5 +103,95 @@ voice-note-taking-app/
 └── backend/
     ├── Dockerfile                     # Python/FastAPI container
     ├── server.py                      # Main application
-    └── requirements.txt               # Python dependencies
+    ├── requirements.txt               # Python dependencies
+    └── migrations/                    # Database migration scripts
 ```
+
+---
+
+## **Backup & Restore**
+
+The `backup-restore.sh` script handles complete backups of the PostgreSQL database and uploaded audio files, and can restore them on the same or a different server.
+
+### **Creating a Backup**
+
+```bash
+# Timestamped backup (recommended for routine backups)
+./backup-restore.sh backup
+
+# Named backup (recommended before upgrades or migrations)
+./backup-restore.sh backup before-upgrade
+```
+
+Each backup creates up to two artefacts inside the `./backups/` directory:
+
+| File | Contents |
+|------|----------|
+| `db_backup_<name>.sql` | Full PostgreSQL dump |
+| `files_backup_<name>.tar.gz` | Uploaded audio files (`./uploads/`) |
+
+> **Note:** The database containers must be running when you take a backup. The script will start them automatically if they are not. Audio files are on the host filesystem and are always accessible.
+
+### **Listing Available Backups**
+
+```bash
+./backup-restore.sh list
+```
+
+This shows all stored backups with their sizes and creation timestamps.
+
+### **Restoring from a Backup**
+
+```bash
+# Restore using a timestamped backup
+./backup-restore.sh restore 20240501_143000
+
+# Restore using a named backup
+./backup-restore.sh restore before-upgrade
+```
+
+The restore operation will:
+1. Prompt for confirmation before overwriting existing data.
+2. Drop and recreate the `archeonotes` database.
+3. Import the SQL dump.
+4. Unpack the audio files back into `backend/uploads/`.
+5. Restart all containers automatically.
+
+### **Cleaning Up Old Backups**
+
+```bash
+# Delete backups older than 30 days
+./backup-restore.sh cleanup
+```
+
+### **Manual Backup (without the script)**
+
+Audio files are stored in `./uploads/` at the project root (bind-mounted into the container at `/app/uploads`), so standard file tools work directly.
+
+```bash
+# --- Database ---
+
+# Backup
+docker compose exec -T db pg_dump -U archeonotes -d archeonotes > manual_backup.sql
+
+# Restore
+docker compose exec -T db psql -U archeonotes -d postgres -c "DROP DATABASE IF EXISTS archeonotes;"
+docker compose exec -T db psql -U archeonotes -d postgres -c "CREATE DATABASE archeonotes;"
+docker compose exec -T db psql -U archeonotes -d archeonotes < manual_backup.sql
+
+# --- Audio files ---
+
+# Backup
+tar -czf audio_backup.tar.gz -C . uploads/
+
+# Restore
+rm -rf ./uploads
+tar -xzf audio_backup.tar.gz -C .
+```
+
+### **Backup Best Practices**
+
+- Always create a named backup **before upgrades or configuration changes**.
+- Copy important backups to off-site storage (e.g. AWS S3, a remote NAS) — the `./backups/` directory is local to the server.
+- Run `./backup-restore.sh cleanup` periodically to avoid filling up disk space.
+- Test a restore in a staging environment before relying on a backup in production.

@@ -12,7 +12,7 @@ services:
       ]
     volumes:
       - ./backend:/app
-      - backend_uploads:/app/uploads
+      - ./uploads:/app/uploads
     environment:
       - SERVER_HOST=${SERVER_HOST:-0.0.0.0}
       - SERVER_PORT=${SERVER_PORT:-9501}
@@ -71,6 +71,5 @@ services:
 
 volumes:
   postgres_data:
-  backend_uploads:
   certbot_certs:
   certbot_webroot:

@@ -62,19 +62,26 @@ backup_database() {
 }
 
 # Function to backup uploaded files
+# Audio files are stored in ./uploads/ (bind-mounted into the container at /app/uploads).
 backup_files() {
     local backup_name="${1:-$TIMESTAMP}"
     local files_backup="$BACKUP_DIR/files_backup_${backup_name}.tar.gz"
     
-    echo -e "${BLUE}📁 Creating files backup: $backup_name${NC}"
+    echo -e "${BLUE}📁 Creating audio files backup: $backup_name${NC}"
     
-    # Backup uploads directory if it exists
-    if [ -d "backend/uploads" ]; then
-        tar -czf "$files_backup" -C backend uploads/
-        echo -e "${GREEN}✅ Files backup created: $files_backup${NC}"
-        echo -e "${YELLOW}📊 Files backup size: $(du -h "$files_backup" | cut -f1)${NC}"
+    if [ ! -d "./uploads" ] || [ -z "$(ls -A ./uploads 2>/dev/null)" ]; then
+        echo -e "${YELLOW}⚠️  No uploads directory or it is empty, skipping audio files backup${NC}"
+        return 0
+    fi
+    
+    tar -czf "$files_backup" -C . uploads/
+    
+    if [ $? -eq 0 ]; then
+        echo -e "${GREEN}✅ Audio files backup created: $files_backup${NC}"
+        echo -e "${YELLOW}📊 Backup size: $(du -h "$files_backup" | cut -f1)${NC}"
     else
-        echo -e "${YELLOW}⚠️  No uploads directory found, skipping files backup${NC}"
+        echo -e "${RED}❌ Audio files backup failed${NC}"
+        exit 1
     fi
 }
 
@@ -140,22 +147,27 @@ restore_database() {
 }
 
 # Function to restore files
+# Audio files are restored into ./uploads/ (bind-mounted into the container at /app/uploads).
 restore_files() {
     local backup_name="$1"
     local files_backup="$BACKUP_DIR/files_backup_${backup_name}.tar.gz"
     
     if [ ! -f "$files_backup" ]; then
-        echo -e "${YELLOW}⚠️  Files backup not found: $files_backup${NC}"
+        echo -e "${YELLOW}⚠️  Audio files backup not found: $files_backup, skipping${NC}"
         return 0
     fi
     
-    echo -e "${BLUE}📁 Restoring files from: $backup_name${NC}"
+    echo -e "${BLUE}📁 Restoring audio files from: $backup_name${NC}"
     
-    # Remove existing uploads and restore
-    rm -rf backend/uploads
-    tar -xzf "$files_backup" -C backend/
+    rm -rf ./uploads
+    tar -xzf "$files_backup" -C .
     
-    echo -e "${GREEN}✅ Files restored successfully${NC}"
+    if [ $? -eq 0 ]; then
+        echo -e "${GREEN}✅ Audio files restored successfully${NC}"
+    else
+        echo -e "${RED}❌ Audio files restore failed${NC}"
+        exit 1
+    fi
 }
 
 # Function to list backups
