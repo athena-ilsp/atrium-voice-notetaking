@@ -1,42 +1,142 @@
-# **ArcheoNotes** – Voice-Activated Context Sheet Recorder
+# **ATRIUM Voice Notetaking App** – Voice-Assisted Context Sheet Recorder
 
 ## **Overview**
-ArcheoNotes is a responsive app designed for archaeologists in the field to record context sheets using voice input. The app leverages Automatic Speech Recognition (ASR; streaming or offline) to transcribe dictated notes into structured forms, improving efficiency and accessibility in field documentation.
 
-The long-term goal is to make ArcheoNotes open-source, allowing researchers to deploy it independently.
+The ATRIUM Voice Notetaking App is a responsive web application designed to support archaeologists in recording context sheets in the field. It uses Automatic Speech Recognition (ASR) to transcribe spoken observations into structured context sheet fields, helping reduce the time and effort required for paper-based recording in field conditions.
 
-### **Features**
-- 🏗 **Responsive Web App** – Works on tablets and desktops.
-- 🎙 **Voice-Activated Input** – Record field notes hands-free.
-- 📝 **Pre-filled & Customizable Context Sheets** – Start with default templates or modify as needed.
-- ⏳ **ASR** – Support for **batch** or **streaming** transcription.
-- 🗂 **Export & Archive Integration** – Save transcriptions and optionally audio files to repositories like [ADS](https://archaeologydataservice.ac.uk/) & store the metadata in [Ariadne](https://portal.ariadne-infrastructure.eu/).
+The app currently supports the key context sheet fields:
+
+- **Context number**
+- **Description**
+- **Interpretation**
+
+After submission, the app automatically saves both the completed form and the associated audio recording. It also extracts Named Entity Recognition (NER) annotations from the description and interpretation fields to improve the findability and review of archaeological information.
+
+---
+
+## **Features**
+
+- 🏗 **Responsive Web App** – Designed for use on desktop/laptop and mobile devices.
+- 🎙 **Voice-Assisted Input** – Record context sheet information using your device’s microphone.
+- 📝 **Structured Context Sheets** – Fill in context number, description, and interpretation fields.
+- ⌨️ **Manual Editing** – Type corrections at any time during or after transcription.
+- 🗣 **Voice Commands** – Navigate the form hands-free using supported spoken commands.
+- 🧠 **NER Annotation Integration** – Automatically extracts archaeological entities from description and interpretation text.
+- 🔊 **Audio Recording Support** – Saves the original recording with each context sheet.
+- 📤 **CSV Export** – Export all records, selected records, or individual sheets as `.csv` files compatible with ADS workflows.
 
 ---
 
 ## **How It Works**
 
-### **Recording & Transcription**
-1. Start a recording session via voice command or touch input.
-2. Dictate your observations, specifying the context sheet (e.g., "Start Context Sheet 105").
-3. The app transcribes and organizes data into the respective fields.
+### **1. Results Screen**
 
-### **Review & Edit**
-- Users can manually adjust text before finalizing entries.
-- Supports **back-and-forth interactions** for clarification.
+After logging in, users are directed to the **Results** screen. This screen displays all existing context sheets in a table.
 
-### **Export & Storage**
-- Save context sheets as **.pdf, JSON, or CSV**.
-- Export in a format supported by **ADS/Ariadne**, optionally with audio files.
-- Potential integration with **AIR (Archaeological Interactive Report)**.
+The table includes an **Annotated** column, indicating whether NER annotations have been automatically extracted for each sheet.
+
+From the Results screen, users can:
+
+- View existing context sheets
+- Select a record to review or edit it
+- Create a new context sheet
+- Export (specific or all) records as `.csv`
+  
+---
+
+## **Creating a New Context Sheet**
+
+To create a new context sheet:
+
+1. Select **New Sheet** from the Results screen.
+2. Select the **microphone icon**.
+3. Grant microphone permissions (if needed) when prompted by the browser.
+4. Wait for the microphone icon to turn green.
+5. Speak clearly and steadily into the device microphone.
+6. Select the microphone icon again when finished.
+
+When a specific input field is focused, the transcription will appear in that field after a short delay caused by real-time transcription processing.
+
+Users can also type directly into any field to make corrections during or after transcription.
 
 ---
 
-## **Planned Features**
-🔹 AI-enhanced **dialog-based** voice input (like AI4EDU).  
-🔹 Ability to **modify questions dynamically** during dictation.  
-🔹 **Exporting to structured reports** for post-processing.  
-🔹 Compliance with **GDPR and regional data retention policies** (e.g., Swedish universities: 10-year audio storage).  
+## **Voice Commands**
+
+The app supports basic voice commands for hands-free form navigation:
+
+| Voice command | Action |
+|---|---|
+| `"next input"` | Move to the next input field |
+| `"previous input"` | Move to the previous input field |
+| `"clear input"` | Clear the current input field |
+| `"submit form"` or `"submit input"` | Submit the form |
+
+Voice commands can be useful in field conditions, but they may not always be 100% reliable.
+
+---
+
+## **Submitting a Context Sheet**
+
+Once the form is submitted:
+
+1. The completed context sheet is saved automatically.
+2. The associated audio file is saved automatically.
+3. NER annotations are extracted from the description and interpretation fields.
+4. The user is redirected to the Results screen.
+5. A confirmation message appears to indicate successful submission.
+
+---
+
+## **Reviewing and Editing Context Sheets**
+
+Users can open any existing context sheet by selecting it from the Results screen and update any of the three field (Context number, Description, Interpretation). 
+
+Each context sheet also includes an **Annotations** section. This section displays automatically extracted NER entities from the description and interpretation text. These annotations may include archaeological categories such as Artefact types and Time periods, Species. Annotations are read-only and are automatically re-extracted whenever the description or interpretation is updated.
+
+Each context sheet also includes:
+
+- An audio player for replaying the original recording
+- A download button for saving the audio file
+- Options to update, delete, or export the sheet individually as a `.csv` file
+
+---
+
+## **Exporting Data**
+
+The app supports CSV export from both the Results screen and individual context sheet views.
+
+Users can export:
+
+- All records
+- Selected records
+- A single context sheet
+
+The exported `.csv` file includes:
+
+- Context number
+- Description
+- Interpretation
+- Annotated description
+- Annotated interpretation
+
+The export format is intended to support ADS-compatible workflows.
+
+---
+
+## **Navigation**
+
+To return to the Results screen at any time, select the app logo in the top-left corner.
+
+---
+
+## **Notes for Field Testing**
+
+- You can speak in more detail than you would usually write on a paper context sheet.
+- Microphone permissions must be enabled in the browser.
+- Voice commands are helpful but may occasionally be misrecognized.
+  
+---
 
 ## **Deployment**
 
