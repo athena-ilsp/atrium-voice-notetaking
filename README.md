@@ -1,4 +1,4 @@
-# **ATRIUM Voice Notetaking App** – Voice-Assisted Context Sheet Recorder
+# **ATRIUM Voice Notetaking App**: Voice-Assisted Context Sheet Recorder
 
 ## **Overview**
 
@@ -93,6 +93,8 @@ Once the form is submitted:
 Users can open any existing context sheet by selecting it from the Results screen and update any of the three field (Context number, Description, Interpretation). 
 
 Each context sheet also includes an **Annotations** section. This section displays automatically extracted NER entities from the description and interpretation text. These annotations may include archaeological categories such as Artefact types and Time periods, Species. Annotations are read-only and are automatically re-extracted whenever the description or interpretation is updated.
+
+<img width="708" height="767" alt="Example of annotated context sheet form" src="https://github.com/user-attachments/assets/2efb5309-1196-4c43-b888-77b8ae9c12af" />
 
 Each context sheet also includes:
 
